@@ -1,0 +1,87 @@
+name: conventions
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  branch-name:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate branch name
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          pattern='^(feature|fix|docs|test|refactor|build|chore)/PV-[0-9]+$'
+          if [[ ! "$BRANCH" =~ $pattern ]]; then
+            echo "::error::Invalid branch name '$BRANCH'. Expected <prefix>/PV-<n> (see docs/conventions.md)."
+            exit 1
+          fi
+          echo "Branch name OK: $BRANCH"
+
+  pr-title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate PR title
+        env:
+          BRANCH: ${{ github.head_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|test|refactor|build|chore)\((PV-[0-9]+)\): [a-z].*[^.]$'
+          if [[ ! "$TITLE" =~ $pattern ]] || (( ${#TITLE} > 72 )); then
+            echo "::error::Invalid PR title '$TITLE'. Expected type(PV-<n>): description (see docs/conventions.md)."
+            exit 1
+          fi
+          type="${BASH_REMATCH[1]}"
+          ticket="${BASH_REMATCH[2]}"
+
+          prefix="${BRANCH%%/*}"
+          case "$prefix" in
+            feature) expected_type=feat ;;
+            *)       expected_type="$prefix" ;;
+          esac
+          if [[ "$type" != "$expected_type" ]]; then
+            echo "::error::PR title type '$type' does not match branch prefix '$prefix/' (expected '$expected_type')."
+            exit 1
+          fi
+
+          branch_ticket="${BRANCH#*/}"
+          if [[ "$ticket" != "$branch_ticket" ]]; then
+            echo "::error::PR title ticket '$ticket' does not match branch ticket '$branch_ticket'."
+            exit 1
+          fi
+          echo "PR title OK: $TITLE"
+
+  commit-messages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate commit messages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          pattern='^(feat|fix|docs|test|refactor|build|chore)\((PV-[0-9]+)\): [a-z].*[^.]$'
+          branch_ticket="${BRANCH#*/}"
+          failed=0
+
+          while IFS=$'\t' read -r parents subject; do
+            if (( parents > 1 )); then
+              echo "Merge commit skipped: $subject"
+            elif [[ ! "$subject" =~ $pattern ]] || (( ${#subject} > 72 )); then
+              echo "::error::Invalid commit message '$subject'. Expected type(PV-<n>): description (see docs/conventions.md)."
+              failed=1
+            elif [[ "${BASH_REMATCH[2]}" != "$branch_ticket" ]]; then
+              echo "::error::Commit '$subject' ticket '${BASH_REMATCH[2]}' does not match branch ticket '$branch_ticket'."
+              failed=1
+            else
+              echo "Commit OK: $subject"
+            fi
+          done < <(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/commits" --jq '.[] | "\(.parents | length)\t\(.commit.message | split("\n")[0])"')
+
+          exit $failed

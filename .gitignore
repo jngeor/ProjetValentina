@@ -71,6 +71,7 @@ application-local.yml
 application-local.yaml
 application-local.properties
 
-### Claude Code (configuración personal) ###
+### Claude Code (solo para trabajo local) ###
+CLAUDE.md
 CLAUDE.local.md
-.claude/settings.local.json
+.claude/
