@@ -1,4 +1,4 @@
-package pe.valentina.inventory;
+package pe.valentina.inventory.catalog;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
