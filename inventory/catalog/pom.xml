@@ -11,12 +11,12 @@
         <relativePath/>
     </parent>
 
-    <groupId>pe.valentina</groupId>
-    <artifactId>inventory</artifactId>
+    <groupId>pe.valentina.inventory.catalog</groupId>
+    <artifactId>catalog</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <packaging>pom</packaging>
 
-    <name>inventory</name>
+    <name>catalog</name>
 
     <properties>
         <java.version>21</java.version>
