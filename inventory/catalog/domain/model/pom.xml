@@ -14,4 +14,9 @@
     <artifactId>model</artifactId>
 
     <name>model</name>
+
+    <properties>
+        <!-- Excluded from coverage: only records and interfaces, no logic -->
+        <jacoco.skip>true</jacoco.skip>
+    </properties>
 </project>
