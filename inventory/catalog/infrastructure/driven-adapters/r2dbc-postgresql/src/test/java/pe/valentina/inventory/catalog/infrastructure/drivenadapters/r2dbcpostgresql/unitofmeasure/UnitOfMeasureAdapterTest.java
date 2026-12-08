@@ -143,4 +143,10 @@ class UnitOfMeasureAdapterTest {
                 .assertNext(entity -> assertThat(entity.active()).isFalse())
                 .verifyComplete();
     }
+
+    @Test
+    void deleteIgnoresMissingUnit() {
+        StepVerifier.create(adapter.delete(UUID.randomUUID()))
+                .verifyComplete();
+    }
 }

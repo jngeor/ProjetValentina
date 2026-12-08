@@ -9,3 +9,11 @@ spring:
     url: jdbc:postgresql://${CATALOG_DB_HOST}:${CATALOG_DB_PORT}/${CATALOG_DB_NAME}
     user: ${CATALOG_DB_USERNAME}
     password: ${CATALOG_DB_PASSWORD}
+
+logging:
+  structured:
+    format:
+      console: logstash
+  level:
+    root: INFO
+    pe.valentina: INFO
