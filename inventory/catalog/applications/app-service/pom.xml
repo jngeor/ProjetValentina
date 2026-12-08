@@ -20,6 +20,21 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
+        <dependency>
+            <groupId>pe.valentina.inventory.catalog</groupId>
+            <artifactId>usecase</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>pe.valentina.inventory.catalog</groupId>
+            <artifactId>reactive-web</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>pe.valentina.inventory.catalog</groupId>
+            <artifactId>r2dbc-postgresql</artifactId>
+            <version>${project.version}</version>
+        </dependency>
     </dependencies>
 
     <build>
@@ -27,6 +42,18 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <!-- Excluded from coverage: bootstrap only -->
+                        <exclude>pe/valentina/inventory/catalog/AppServiceApplication.class</exclude>
+                        <!-- Excluded from coverage: only declares use case beans -->
+                        <exclude>pe/valentina/inventory/catalog/config/UseCaseConfig.class</exclude>
+                    </excludes>
+                </configuration>
             </plugin>
         </plugins>
     </build>
