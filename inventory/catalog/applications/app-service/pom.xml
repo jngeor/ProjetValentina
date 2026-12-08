@@ -27,6 +27,11 @@
         </dependency>
         <dependency>
             <groupId>pe.valentina.inventory.catalog</groupId>
+            <artifactId>reactive-web</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>pe.valentina.inventory.catalog</groupId>
             <artifactId>r2dbc-postgresql</artifactId>
             <version>${project.version}</version>
         </dependency>

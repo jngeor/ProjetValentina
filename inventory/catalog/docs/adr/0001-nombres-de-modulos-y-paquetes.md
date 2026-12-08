@@ -25,6 +25,7 @@ Los módulos se agrupan en carpetas por capa:
 |----------------------------------|------------------------------------|-------------------------------------------------|
 | `domain/`                        | Modelo de dominio                  | `domain/model`                                  |
 | `infrastructure/driven-adapters/`| Adaptadores de salida              | `infrastructure/driven-adapters/r2dbc-postgresql` |
+| `infrastructure/entry-points/`   | Puntos de entrada                  | `infrastructure/entry-points/reactive-web`      |
 | `applications/`                  | Aplicaciones ejecutables           | `applications/app-service`                      |
 
 ### Paquetes

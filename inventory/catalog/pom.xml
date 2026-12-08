@@ -40,6 +40,7 @@
         <module>domain/model</module>
         <module>domain/usecase</module>
         <module>infrastructure/driven-adapters/r2dbc-postgresql</module>
+        <module>infrastructure/entry-points/reactive-web</module>
         <module>applications/app-service</module>
     </modules>
 
