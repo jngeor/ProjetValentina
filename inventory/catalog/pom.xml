@@ -38,6 +38,7 @@
 
     <modules>
         <module>domain/model</module>
+        <module>domain/usecase</module>
         <module>infrastructure/driven-adapters/r2dbc-postgresql</module>
         <module>applications/app-service</module>
     </modules>

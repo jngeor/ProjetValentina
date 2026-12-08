@@ -26,6 +26,7 @@ Cada exclusión se decide en conjunto y se documenta con un comentario en el pom
 |-------------------------|-----------------------------------------------------------|-----------------------------------------|
 | Módulo `domain/model`   | `<jacoco.skip>true</jacoco.skip>` en su pom               | Solo records e interfaces, sin lógica.  |
 | `AppServiceApplication` | `<excludes>` del plugin en el pom de `app-service`        | Solo arranque de la aplicación.         |
+| `UseCaseConfig`         | `<excludes>` del plugin en el pom de `app-service`        | Solo declara los beans de los casos de uso (ver ADR 0010). Agregado el 2026-12-08. |
 | Código generado por Lombok | `lombok.addLombokGeneratedAnnotation = true` en `lombok.config` (ver ADR 0008) | No es código escrito a mano. JaCoCo ignora lo marcado con `@lombok.Generated`. Agregado el 2026-12-08. |
 
 - La exclusión es **solo de `domain/model`**, no de toda la carpeta `domain/`: un futuro módulo de casos de uso
