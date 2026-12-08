@@ -20,12 +20,13 @@ Hay que definir cómo se mide, dónde se exige y qué se excluye.
 
 ### Exclusiones
 
-Cada exclusión se decide en conjunto y se documenta en el pom con un comentario.
+Cada exclusión se decide en conjunto y se documenta con un comentario en el pom (o en el archivo donde se configure).
 
 | Qué                     | Cómo                                                      | Motivo                                  |
 |-------------------------|-----------------------------------------------------------|-----------------------------------------|
 | Módulo `domain/model`   | `<jacoco.skip>true</jacoco.skip>` en su pom               | Solo records e interfaces, sin lógica.  |
 | `AppServiceApplication` | `<excludes>` del plugin en el pom de `app-service`        | Solo arranque de la aplicación.         |
+| Código generado por Lombok | `lombok.addLombokGeneratedAnnotation = true` en `lombok.config` (ver ADR 0008) | No es código escrito a mano. JaCoCo ignora lo marcado con `@lombok.Generated`. Agregado el 2026-12-08. |
 
 - La exclusión es **solo de `domain/model`**, no de toda la carpeta `domain/`: un futuro módulo de casos de uso
   sí se mide.
