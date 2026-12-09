@@ -11,10 +11,11 @@ import java.util.UUID;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import pe.valentina.inventory.catalog.domain.model.unitofmeasure.UnitOfMeasure;
+import pe.valentina.inventory.catalog.domain.model.unitofmeasure.exceptions.DuplicateUnitOfMeasureCodeException;
+import pe.valentina.inventory.catalog.domain.model.unitofmeasure.exceptions.UnitOfMeasureNotFoundException;
 import pe.valentina.inventory.catalog.domain.usecase.unitofmeasure.UnitOfMeasureUseCase;
 import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.RouterRest;
 import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.response.ErrorHandler;
@@ -91,7 +92,7 @@ class UnitOfMeasureRouterTest {
     @Test
     void createReturnsConflictOnDuplicateCode() {
         when(useCase.create("KG", "Kilogramo"))
-                .thenReturn(Mono.error(new DataIntegrityViolationException("duplicate key")));
+                .thenReturn(Mono.error(new DuplicateUnitOfMeasureCodeException("KG")));
 
         client.post().uri(BASE).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("code", "KG", "name", "Kilogramo"))
@@ -100,7 +101,7 @@ class UnitOfMeasureRouterTest {
                 .expectBody()
                 .jsonPath("$.code").isEqualTo(409)
                 .jsonPath("$.type").isEqualTo("CONFLICT")
-                .jsonPath("$.data").isEqualTo("The resource conflicts with an existing one");
+                .jsonPath("$.data").isEqualTo("Unit of measure code already exists: KG");
     }
 
     @Test
@@ -200,14 +201,29 @@ class UnitOfMeasureRouterTest {
 
     @Test
     void updateReturnsNotFound() {
-        when(useCase.update(any())).thenReturn(Mono.empty());
+        when(useCase.update(any())).thenReturn(Mono.error(new UnitOfMeasureNotFoundException(KG.id())));
 
         client.put().uri(BASE + "/{id}", KG.id()).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("code", "KGM", "name", "Kilogramo"))
                 .exchange()
                 .expectStatus().isNotFound()
                 .expectBody()
-                .jsonPath("$.type").isEqualTo("NOT_FOUND");
+                .jsonPath("$.code").isEqualTo(404)
+                .jsonPath("$.type").isEqualTo("NOT_FOUND")
+                .jsonPath("$.data").isEqualTo("Unit of measure not found: " + KG.id());
+    }
+
+    @Test
+    void updateReturnsConflictOnDuplicateCode() {
+        when(useCase.update(any())).thenReturn(Mono.error(new DuplicateUnitOfMeasureCodeException("KGM")));
+
+        client.put().uri(BASE + "/{id}", KG.id()).contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("code", "KGM", "name", "Kilogramo"))
+                .exchange()
+                .expectStatus().isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.type").isEqualTo("CONFLICT")
+                .jsonPath("$.data").isEqualTo("Unit of measure code already exists: KGM");
     }
 
     @Test
@@ -233,5 +249,18 @@ class UnitOfMeasureRouterTest {
                 .jsonPath("$.data").isEmpty();
 
         verify(useCase).delete(KG.id());
+    }
+
+    @Test
+    void deleteReturnsNotFound() {
+        when(useCase.delete(KG.id())).thenReturn(Mono.error(new UnitOfMeasureNotFoundException(KG.id())));
+
+        client.delete().uri(BASE + "/{id}", KG.id())
+                .exchange()
+                .expectStatus().isNotFound()
+                .expectBody()
+                .jsonPath("$.code").isEqualTo(404)
+                .jsonPath("$.type").isEqualTo("NOT_FOUND")
+                .jsonPath("$.data").isEqualTo("Unit of measure not found: " + KG.id());
     }
 }

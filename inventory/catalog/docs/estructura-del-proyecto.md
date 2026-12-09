@@ -12,7 +12,7 @@ inventory/catalog/
 ├── pom.xml                                  pom padre (Spring Boot, Reactor, Lombok, JaCoCo)
 ├── lombok.config
 ├── domain/
-│   ├── model/                               records + interfaces (gateways)
+│   ├── model/                               records + interfaces (gateways) + excepciones
 │   └── usecase/                             casos de uso
 ├── infrastructure/
 │   ├── driven-adapters/
@@ -27,7 +27,7 @@ inventory/catalog/
 
 | Módulo             | Responsabilidad                                         | Depende de          | ADR        |
 |--------------------|---------------------------------------------------------|---------------------|------------|
-| `model`            | Records del dominio e interfaces de los gateways        | —                   | 0002, 0003 |
+| `model`            | Records, gateways y excepciones del dominio             | —                   | 0002, 0003, 0012 |
 | `usecase`          | Casos de uso; Java puro, sin Spring                     | `model`             | 0010       |
 | `r2dbc-postgresql` | Implementa los gateways con Spring Data R2DBC + Flyway  | `model`             | 0006       |
 | `reactive-web`     | Expone los casos de uso por HTTP                        | `usecase`           | 0011       |
@@ -56,10 +56,16 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 |--------------------------------------------------------------|------------------------------------------------------|
 | Record `...domain.model.<entidad>.<Entidad>`                 | `UnitOfMeasure`                                      |
 | Gateway `...domain.model.<entidad>.gateways.<Entidad>Repository` | `UnitOfMeasureRepository`                        |
+| Excepción `...domain.model.<entidad>.exceptions.<Entidad>NotFoundException` | `UnitOfMeasureNotFoundException`  |
+| Excepción `...domain.model.<entidad>.exceptions.Duplicate<Entidad><Campo>Exception`, una por campo único | `DuplicateUnitOfMeasureCodeException` |
 
 - El record no tiene validaciones ni lógica, ni la columna `active`.
+- Los campos (tipo, columna, obligatorio, largo máximo, único) se definen en el ADR de la entidad, como en el ADR 0004.
 - El `id` es `UUID` v4 y lo genera la implementación de `create`.
-- Si falta el registro, las operaciones devuelven `Mono` vacío (ADR 0004).
+- Las excepciones extienden `NotFoundException` o `DuplicateException` de `...domain.model.exceptions`
+  y llevan un mensaje en inglés con el dato que falló (ADR 0012).
+- Si falta el registro, las búsquedas devuelven `Mono` vacío; `update` y `delete` terminan con
+  `<Entidad>NotFoundException` (ADR 0004, 0012).
 - Sin tests: el módulo está excluido de la cobertura.
 
 ### 2. Persistencia: `infrastructure/driven-adapters/r2dbc-postgresql`
@@ -78,7 +84,9 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 - El repositorio solo consulta registros activos (`...AndActiveTrue`) y tiene un `deactivate` con `@Modifying`.
 - El adaptador:
   - crea con `R2dbcEntityTemplate.insert` (el `id` se genera antes de guardar);
-  - loguea `INFO` al crear, actualizar y borrar, `DEBUG` en las lecturas y `WARN` si no existe al actualizar o borrar.
+  - loguea `INFO` al crear, actualizar y borrar, `DEBUG` en las lecturas y `WARN` si no existe al actualizar o borrar;
+  - emite `<Entidad>NotFoundException` si no existe al actualizar o borrar, y traduce
+    `DataIntegrityViolationException` a `Duplicate<Entidad><Campo>Exception`.
 - El test usa Testcontainers (`postgres:18-alpine`); requiere Docker.
 
 ### 3. Caso de uso: `domain/usecase`
@@ -109,17 +117,19 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 - Un solo DTO de entrada para crear y actualizar, con Bean Validation y mensajes explícitos en inglés.
   Los límites coinciden con las columnas de la tabla.
 - Ruta base `/api/v1/<entidades-en-plural-con-guiones>`, con las mismas operaciones y códigos que UnitOfMeasure.
-- Todas las respuestas se arman con `Responses` (`ApiResponse`); los errores no previstos los traduce `ErrorHandler`.
+- Todas las respuestas se arman con `Responses` (`ApiResponse`); las excepciones del dominio y los errores
+  no previstos los traduce `ErrorHandler`, que no se modifica al agregar una entidad.
 
 ### 6. Documentación y verificación
 
 - Si la entidad requiere una decisión nueva (por ejemplo, conversiones o reglas de negocio), se registra en un ADR nuevo.
 - `./mvnw verify` desde `inventory/catalog` debe pasar con la cobertura cumplida en todos los módulos.
+  Incluye `AppServiceApplicationTest`, que levanta la aplicación completa (ADR 0014).
 
 ## Ejecutar
 
 ```bash
-# Build completo con tests y cobertura (requiere Docker para los tests de r2dbc-postgresql)
+# Build completo con tests y cobertura (requiere Docker para los tests de r2dbc-postgresql y app-service)
 ./mvnw verify
 
 # Ejecutar la aplicación (puerto 8080)
