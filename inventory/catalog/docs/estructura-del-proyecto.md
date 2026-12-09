@@ -60,6 +60,7 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 | Excepción `...domain.model.<entidad>.exceptions.Duplicate<Entidad><Campo>Exception`, una por campo único | `DuplicateUnitOfMeasureCodeException` |
 
 - El record no tiene validaciones ni lógica, ni la columna `active`.
+- Los campos (tipo, columna, obligatorio, largo máximo, único) se definen en el ADR de la entidad, como en el ADR 0004.
 - El `id` es `UUID` v4 y lo genera la implementación de `create`.
 - Las excepciones extienden `NotFoundException` o `DuplicateException` de `...domain.model.exceptions`
   y llevan un mensaje en inglés con el dato que falló (ADR 0012).
