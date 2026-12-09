@@ -3,9 +3,12 @@ package pe.valentina.inventory.catalog.infrastructure.drivenadapters.r2dbcpostgr
 import java.util.UUID;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.stereotype.Repository;
 import pe.valentina.inventory.catalog.domain.model.unitofmeasure.UnitOfMeasure;
+import pe.valentina.inventory.catalog.domain.model.unitofmeasure.exceptions.DuplicateUnitOfMeasureCodeException;
+import pe.valentina.inventory.catalog.domain.model.unitofmeasure.exceptions.UnitOfMeasureNotFoundException;
 import pe.valentina.inventory.catalog.domain.model.unitofmeasure.gateways.UnitOfMeasureRepository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -25,6 +28,8 @@ public class UnitOfMeasureAdapter implements UnitOfMeasureRepository {
     @Override
     public Mono<UnitOfMeasure> create(String code, String name) {
         return template.insert(new UnitOfMeasureEntity(UUID.randomUUID(), code, name, true))
+                .onErrorMap(DataIntegrityViolationException.class,
+                        error -> new DuplicateUnitOfMeasureCodeException(code))
                 .map(UnitOfMeasureAdapter::toDomain)
                 .doOnNext(created -> log.info("Unit of measure created: id={}, code={}", created.id(), created.code()));
     }
@@ -55,23 +60,27 @@ public class UnitOfMeasureAdapter implements UnitOfMeasureRepository {
         return repository.findByIdAndActiveTrue(unitOfMeasure.id())
                 .flatMap(current -> repository.save(
                         new UnitOfMeasureEntity(current.id(), unitOfMeasure.code(), unitOfMeasure.name(), true)))
+                .onErrorMap(DataIntegrityViolationException.class,
+                        error -> new DuplicateUnitOfMeasureCodeException(unitOfMeasure.code()))
                 .map(UnitOfMeasureAdapter::toDomain)
                 .doOnNext(updated -> log.info("Unit of measure updated: id={}, code={}", updated.id(), updated.code()))
-                .switchIfEmpty(Mono.fromRunnable(
-                        () -> log.warn("Unit of measure not found for update: id={}", unitOfMeasure.id())));
+                .switchIfEmpty(Mono.defer(() -> {
+                    log.warn("Unit of measure not found for update: id={}", unitOfMeasure.id());
+                    return Mono.error(new UnitOfMeasureNotFoundException(unitOfMeasure.id()));
+                }));
     }
 
     @Override
     public Mono<Void> delete(UUID id) {
         return repository.deactivate(id)
-                .doOnNext(deactivated -> {
+                .flatMap(deactivated -> {
                     if (deactivated > 0) {
                         log.info("Unit of measure deleted: id={}", id);
-                    } else {
-                        log.warn("Unit of measure not found for delete: id={}", id);
+                        return Mono.<Void>empty();
                     }
-                })
-                .then();
+                    log.warn("Unit of measure not found for delete: id={}", id);
+                    return Mono.<Void>error(new UnitOfMeasureNotFoundException(id));
+                });
     }
 
     private static UnitOfMeasure toDomain(UnitOfMeasureEntity entity) {

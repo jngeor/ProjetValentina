@@ -57,8 +57,7 @@ public class UnitOfMeasureHandler {
         return idOf(request)
                 .flatMap(id -> withValidBody(request, body -> useCase
                         .update(new UnitOfMeasure(id, body.getCode(), body.getName()))
-                        .flatMap(updated -> Responses.success(HttpStatus.OK, toResponse(updated)))
-                        .switchIfEmpty(notFound())));
+                        .flatMap(updated -> Responses.success(HttpStatus.OK, toResponse(updated)))));
     }
 
     public Mono<ServerResponse> delete(ServerRequest request) {

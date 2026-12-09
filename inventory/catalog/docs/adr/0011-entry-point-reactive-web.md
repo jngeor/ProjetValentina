@@ -14,8 +14,8 @@ el formato de entrada y salida, y cómo se manejan los errores.
 
 - `infrastructure/entry-points/reactive-web`, `artifactId` `reactive-web`,
   paquete `pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb`.
-- Depende de `usecase`, `spring-boot-starter-webflux`, `spring-boot-starter-validation` y `spring-tx`
-  (solo para reconocer `DataIntegrityViolationException`). `app-service` depende de este módulo.
+- Depende de `usecase`, `spring-boot-starter-webflux` y `spring-boot-starter-validation`.
+  `app-service` depende de este módulo.
 
 ### Estilo: handlers, no controllers
 
@@ -41,10 +41,9 @@ el formato de entrada y salida, y cómo se manejan los errores.
 | GET    | `/api/v1/units-of-measure/{id}`        | Buscar por id     | 200   |
 | GET    | `/api/v1/units-of-measure/code/{code}` | Buscar por código | 200   |
 | PUT    | `/api/v1/units-of-measure/{id}`        | Actualizar        | 200   |
-| DELETE | `/api/v1/units-of-measure/{id}`        | Borrar            | 200, con `data: null` |
+| DELETE | `/api/v1/units-of-measure/{id}`        | Borrar            | 200, con `data: null`; 404 si no existe |
 
 - El borrado responde 200 y no 204, porque 204 no lleva cuerpo y rompería la respuesta estándar.
-- El borrado responde 200 aunque el registro no exista, porque el gateway no lo informa (ver ADR 0004).
 
 ### DTOs
 
@@ -70,18 +69,18 @@ Todas las respuestas usan `ApiResponse<T>` con `code`, `type` y `data`:
 
 ### Manejo de errores
 
-- **No encontrado** (`Mono` vacío en buscar o actualizar): el handler responde 404 `NOT_FOUND`.
+- **No encontrado al buscar** (`Mono` vacío): el handler responde 404 `NOT_FOUND`.
 - **Cuerpo inválido**: el handler responde 400 `VALIDATION_ERROR` con la lista de mensajes.
 - **Manejador global** `ErrorHandler`, registrado con `onError` en `RouterRest`, para las excepciones:
 
 | Excepción                          | Respuesta                                         |
 |------------------------------------|---------------------------------------------------|
 | `ServerWebInputException` (cuerpo ausente o mal formado, id inválido) | 400 `VALIDATION_ERROR` |
-| `DataIntegrityViolationException` (código duplicado)                  | 409 `CONFLICT`         |
+| `NotFoundException` (al actualizar o borrar, ver ADR 0012)            | 404 `NOT_FOUND`        |
+| `DuplicateException` (código duplicado, ver ADR 0012)                 | 409 `CONFLICT`         |
 | Cualquier otra                                                       | 500 `INTERNAL_ERROR`, y se loguea como `ERROR` una sola vez (ver ADR 0009) |
 
-- Por ahora el código duplicado se detecta por la excepción de Spring que sale del adaptador.
-  Crear excepciones del dominio queda pendiente, porque cambiaría lo decidido en el ADR 0002.
+- En los errores del dominio, `data` es el mensaje de la excepción.
 
 ### Tests
 
@@ -93,5 +92,3 @@ Todas las respuestas usan `ApiResponse<T>` con `code`, `type` y `data`:
 - Todos los clientes reciben siempre la misma estructura de respuesta, también en los errores.
 - Agregar una clase del dominio implica un paquete nuevo con su handler y DTOs, y sus rutas en `RouterRest`.
 - `RouterRest` es una clase `@Configuration`, pero los tests la ejecutan, así que no se excluye de la cobertura.
-- Mientras no existan excepciones del dominio, `reactive-web` depende de una excepción de Spring Data
-  para detectar duplicados.

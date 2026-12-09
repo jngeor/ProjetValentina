@@ -34,7 +34,10 @@ public record UnitOfMeasure(UUID id, String code, String name)
 | `update(UnitOfMeasure unitOfMeasure)`  | `Mono<UnitOfMeasure>`   |                                             |
 | `delete(UUID id)`                      | `Mono<Void>`            |                                             |
 
-- Cuando el registro no existe, `findById`, `findByCode` y `update` devuelven un **`Mono` vacío**, y `delete` termina sin error.
+- Cuando el registro no existe, `findById` y `findByCode` devuelven un **`Mono` vacío**, y `update` y `delete`
+  terminan con `UnitOfMeasureNotFoundException` (ver ADR 0012).
+- Si el código ya lo tiene otra unidad activa, `create` y `update` terminan con
+  `DuplicateUnitOfMeasureCodeException` (ver ADR 0012).
 
 ## Consecuencias
 
