@@ -123,11 +123,12 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 
 - Si la entidad requiere una decisión nueva (por ejemplo, conversiones o reglas de negocio), se registra en un ADR nuevo.
 - `./mvnw verify` desde `inventory/catalog` debe pasar con la cobertura cumplida en todos los módulos.
+  Incluye `AppServiceApplicationTest`, que levanta la aplicación completa (ADR 0014).
 
 ## Ejecutar
 
 ```bash
-# Build completo con tests y cobertura (requiere Docker para los tests de r2dbc-postgresql)
+# Build completo con tests y cobertura (requiere Docker para los tests de r2dbc-postgresql y app-service)
 ./mvnw verify
 
 # Ejecutar la aplicación (puerto 8080)
