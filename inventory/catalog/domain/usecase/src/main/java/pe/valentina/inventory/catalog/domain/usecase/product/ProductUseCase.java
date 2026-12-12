@@ -32,8 +32,7 @@ public class ProductUseCase {
     public Mono<Product> create(String sku, String name, String description, UUID categoryId,
                                 UUID baseUnitOfMeasureId, ProductType type) {
         return requireCategory(categoryId)
-                .then(unitOfMeasureRepository.findById(baseUnitOfMeasureId)
-                        .switchIfEmpty(Mono.error(() -> new UnitOfMeasureNotFoundException(baseUnitOfMeasureId))))
+                .then(requireUnitOfMeasure(baseUnitOfMeasureId))
                 .then(Mono.defer(() -> repository.create(sku, name, description, categoryId, baseUnitOfMeasureId,
                         type)));
     }
@@ -80,6 +79,12 @@ public class ProductUseCase {
     private Mono<Void> requireCategory(UUID categoryId) {
         return categoryRepository.findById(categoryId)
                 .switchIfEmpty(Mono.error(() -> new CategoryNotFoundException(categoryId)))
+                .then();
+    }
+
+    private Mono<Void> requireUnitOfMeasure(UUID unitOfMeasureId) {
+        return unitOfMeasureRepository.findById(unitOfMeasureId)
+                .switchIfEmpty(Mono.error(() -> new UnitOfMeasureNotFoundException(unitOfMeasureId)))
                 .then();
     }
 }
