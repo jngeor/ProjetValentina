@@ -2,6 +2,13 @@
 
 Este documento describe cómo está organizado `catalog` y cómo agregar una nueva entidad de la base de datos
 siguiendo la misma estructura. `UnitOfMeasure` es el ejemplo de referencia: cada paso apunta a sus clases.
+`Category` es el ejemplo de una entidad con **jerarquía y reglas de negocio**; lo que agrega está en
+[Entidades con jerarquía y reglas](#entidades-con-jerarquía-y-reglas).
+
+| Entidad         | Qué ilustra                                                        | ADR  |
+|-----------------|--------------------------------------------------------------------|------|
+| `UnitOfMeasure` | CRUD básico: el caso de uso solo delega en el gateway               | 0004 |
+| `Category`      | Relación con un padre (llave foránea a sí misma) y reglas en el caso de uso | 0016 |
 
 Las decisiones y sus motivos están en los ADRs de [`docs/adr/`](adr/).
 
@@ -62,8 +69,9 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 - El record no tiene validaciones ni lógica, ni la columna `active`.
 - Los campos (tipo, columna, obligatorio, largo máximo, único) se definen en el ADR de la entidad, como en el ADR 0004.
 - El `id` es `UUID` v4 y lo genera la implementación de `create`.
-- Las excepciones extienden `NotFoundException` o `DuplicateException` de `...domain.model.exceptions`
-  y llevan un mensaje en inglés con el dato que falló (ADR 0012).
+- Las excepciones extienden `NotFoundException` (404), `DuplicateException` (409) o `ConflictException` (409)
+  de `...domain.model.exceptions` y llevan un mensaje en inglés con el dato que falló (ADR 0012).
+  `ConflictException` es para reglas de negocio que no son duplicados, con nombre `<Entidad><Regla>Exception`.
 - Si falta el registro, las búsquedas devuelven `Mono` vacío; `update` y `delete` terminan con
   `<Entidad>NotFoundException` (ADR 0004, 0012).
 - Sin tests: el módulo está excluido de la cobertura.
@@ -86,7 +94,9 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
   - crea con `R2dbcEntityTemplate.insert` (el `id` se genera antes de guardar);
   - loguea `INFO` al crear, actualizar y borrar, `DEBUG` en las lecturas y `WARN` si no existe al actualizar o borrar;
   - emite `<Entidad>NotFoundException` si no existe al actualizar o borrar, y traduce
-    `DataIntegrityViolationException` a `Duplicate<Entidad><Campo>Exception`.
+    `DataIntegrityViolationException` a `Duplicate<Entidad><Campo>Exception`. Si la tabla tiene más
+    restricciones (por ejemplo, llaves foráneas), las distingue por el nombre de la restricción, que se
+    declara explícitamente en la migración (ver `CategoryAdapter`).
 - El test usa Testcontainers (`postgres:18-alpine`); requiere Docker.
 
 ### 3. Caso de uso: `domain/usecase`
@@ -97,7 +107,9 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 | Test unitario `<Entidad>UseCaseTest` (Mockito, sin Spring) | `UnitOfMeasureUseCaseTest` |
 
 - Clase concreta con `@RequiredArgsConstructor`; recibe el gateway por constructor.
-- Sin logs. Las reglas de negocio se agregan decidiéndolas una por una.
+- Sin logs. Las reglas de negocio se agregan decidiéndolas una por una y se documentan en el ADR de la entidad.
+- Si no hay reglas, solo delega (`UnitOfMeasureUseCase`). Si las hay, se validan antes de llamar al gateway
+  de escritura y terminan con la excepción del dominio correspondiente (`CategoryUseCase`).
 
 ### 4. Registro del bean: `applications/app-service`
 
@@ -117,14 +129,54 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 - Un solo DTO de entrada para crear y actualizar, con Bean Validation y mensajes explícitos en inglés.
   Los límites coinciden con las columnas de la tabla.
 - Ruta base `/api/v1/<entidades-en-plural-con-guiones>`, con las mismas operaciones y códigos que UnitOfMeasure.
+  Las rutas propias de la entidad (por ejemplo, `/{id}/children` en Category) se documentan en su ADR.
+- El método `routerFunction` de `RouterRest` recibe un parámetro más por cada handler nuevo; los tests de
+  router de las otras entidades le pasan un `mock` de ese handler.
 - Todas las respuestas se arman con `Responses` (`ApiResponse`); las excepciones del dominio y los errores
-  no previstos los traduce `ErrorHandler`, que no se modifica al agregar una entidad.
+  no previstos los traduce `ErrorHandler`, que no se modifica al agregar una entidad (solo al agregar una
+  clase base de excepción, ADR 0012).
 
 ### 6. Documentación y verificación
 
 - Si la entidad requiere una decisión nueva (por ejemplo, conversiones o reglas de negocio), se registra en un ADR nuevo.
 - `./mvnw verify` desde `inventory/catalog` debe pasar con la cobertura cumplida en todos los módulos.
   Incluye `AppServiceApplicationTest`, que levanta la aplicación completa (ADR 0014).
+
+## Entidades con jerarquía y reglas
+
+`Category` sigue los mismos 6 pasos y agrega lo siguiente (detalle en el ADR 0016):
+
+### Relación con el padre
+
+- El record tiene `parentCategoryId` (`UUID`, nulo = raíz). El dominio guarda solo el id del padre, no el objeto.
+- La migración `V2__create_category.sql` declara la llave foránea con nombre propio
+  (`category_parent_category_id_fk`) para que el adaptador la distinga del índice único.
+- La unicidad es **por padre** y sin distinguir mayúsculas: índice único parcial sobre
+  `(parent_category_id, lower(name)) NULLS NOT DISTINCT WHERE active`. `NULLS NOT DISTINCT` hace que las
+  raíces (padre nulo) también compitan entre sí.
+- El gateway agrega `findChildren(UUID)`, que devuelve solo los hijos **directos** y activos.
+
+### Reglas en el caso de uso
+
+| Regla                                           | Operación          | Cómo se valida en `CategoryUseCase`                      | Excepción (HTTP)                           |
+|-------------------------------------------------|--------------------|----------------------------------------------------------|--------------------------------------------|
+| El padre existe y está activo                   | `create`, `update` | `findById` del padre                                     | `ParentCategoryNotFoundException` (404)    |
+| Sin ciclos                                      | `update`           | Sube por los ancestros del nuevo padre con `expand` y comprueba que la categoría no esté entre ellos | `CategoryCycleException` (409) |
+| Máximo 3 niveles (raíz = 1)                     | `create`, `update` | Ancestros del padre + 1 (al crear) o + altura del subárbol que se mueve (al actualizar), calculada con `findChildren` | `CategoryMaxDepthExceededException` (409) |
+| No borrar con hijos activos                     | `delete`           | `findChildren(id).hasElements()`                         | `CategoryHasActiveChildrenException` (409) |
+| `children` de una categoría inexistente         | `findChildren`     | `findById` antes de listar                               | `CategoryNotFoundException` (404)          |
+
+- El máximo de niveles es la constante `CategoryUseCase.MAX_DEPTH`.
+- Si el padre es nulo (raíz), `create` y `update` van directo al gateway: no hay ancestros que revisar.
+- La llave foránea queda como respaldo: si el padre se borra entre la validación y la escritura, el adaptador
+  también responde `ParentCategoryNotFoundException`.
+- El test del caso de uso arma un árbol de ejemplo con Mockito (`Ropa > Camisas > Manga corta`) y cubre
+  cada regla, incluido que no se llame al gateway de escritura cuando la regla falla.
+
+### API
+
+- `PUT` reemplaza la categoría completa: un cuerpo sin `parentCategoryId` la deja como raíz.
+- `GET /api/v1/categories/{id}/children` lista los hijos directos; responde 404 si `{id}` no existe.
 
 ## Ejecutar
 

@@ -18,6 +18,7 @@ import pe.valentina.inventory.catalog.domain.model.unitofmeasure.exceptions.Dupl
 import pe.valentina.inventory.catalog.domain.model.unitofmeasure.exceptions.UnitOfMeasureNotFoundException;
 import pe.valentina.inventory.catalog.domain.usecase.unitofmeasure.UnitOfMeasureUseCase;
 import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.RouterRest;
+import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.category.CategoryHandler;
 import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.response.ErrorHandler;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -35,7 +36,8 @@ class UnitOfMeasureRouterTest {
         useCase = mock(UnitOfMeasureUseCase.class);
         UnitOfMeasureHandler handler = new UnitOfMeasureHandler(
                 useCase, Validation.buildDefaultValidatorFactory().getValidator());
-        client = WebTestClient.bindToRouterFunction(new RouterRest().routerFunction(handler, new ErrorHandler()))
+        client = WebTestClient.bindToRouterFunction(new RouterRest().routerFunction(
+                        handler, mock(CategoryHandler.class), new ErrorHandler()))
                 .build();
     }
 

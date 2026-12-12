@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ServerWebInputException;
+import pe.valentina.inventory.catalog.domain.model.exceptions.ConflictException;
 import pe.valentina.inventory.catalog.domain.model.exceptions.DuplicateException;
 import pe.valentina.inventory.catalog.domain.model.exceptions.NotFoundException;
 import reactor.core.publisher.Mono;
@@ -25,6 +26,8 @@ public class ErrorHandler {
             case NotFoundException e ->
                     Responses.error(HttpStatus.NOT_FOUND, ResponseType.NOT_FOUND, e.getMessage());
             case DuplicateException e ->
+                    Responses.error(HttpStatus.CONFLICT, ResponseType.CONFLICT, e.getMessage());
+            case ConflictException e ->
                     Responses.error(HttpStatus.CONFLICT, ResponseType.CONFLICT, e.getMessage());
             default -> {
                 log.error("Unexpected error on {} {}", request.method(), request.path(), error);

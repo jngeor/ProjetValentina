@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.reactive.function.server.RouterFunction;
 import org.springframework.web.reactive.function.server.ServerResponse;
+import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.category.CategoryHandler;
 import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.response.ErrorHandler;
 import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.unitofmeasure.UnitOfMeasureHandler;
 
@@ -13,9 +14,11 @@ import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.uni
 public class RouterRest {
 
     private static final String UNITS_OF_MEASURE = "/api/v1/units-of-measure";
+    private static final String CATEGORIES = "/api/v1/categories";
 
     @Bean
     public RouterFunction<ServerResponse> routerFunction(UnitOfMeasureHandler unitOfMeasureHandler,
+                                                         CategoryHandler categoryHandler,
                                                          ErrorHandler errorHandler) {
         return route()
                 .POST(UNITS_OF_MEASURE, unitOfMeasureHandler::create)
@@ -24,6 +27,12 @@ public class RouterRest {
                 .GET(UNITS_OF_MEASURE + "/{id}", unitOfMeasureHandler::findById)
                 .PUT(UNITS_OF_MEASURE + "/{id}", unitOfMeasureHandler::update)
                 .DELETE(UNITS_OF_MEASURE + "/{id}", unitOfMeasureHandler::delete)
+                .POST(CATEGORIES, categoryHandler::create)
+                .GET(CATEGORIES, categoryHandler::findAll)
+                .GET(CATEGORIES + "/{id}/children", categoryHandler::findChildren)
+                .GET(CATEGORIES + "/{id}", categoryHandler::findById)
+                .PUT(CATEGORIES + "/{id}", categoryHandler::update)
+                .DELETE(CATEGORIES + "/{id}", categoryHandler::delete)
                 .onError(Throwable.class, errorHandler::handle)
                 .build();
     }
