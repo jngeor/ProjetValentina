@@ -44,7 +44,7 @@ el formato de entrada y salida, y cómo se manejan los errores.
 | DELETE | `/api/v1/units-of-measure/{id}`        | Borrar            | 200, con `data: null`; 404 si no existe |
 
 - El borrado responde 200 y no 204, porque 204 no lleva cuerpo y rompería la respuesta estándar.
-- Las rutas de `Category` están en el ADR 0016.
+- Las rutas de `Category` están en el ADR 0016 y las de `Product` en el ADR 0017.
 
 ### DTOs
 
