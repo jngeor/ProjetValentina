@@ -17,10 +17,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import pe.valentina.inventory.catalog.domain.model.category.Category;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryCycleException;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryHasActiveChildrenException;
+import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryHasActiveProductsException;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryMaxDepthExceededException;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryNotFoundException;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.ParentCategoryNotFoundException;
 import pe.valentina.inventory.catalog.domain.model.category.gateways.CategoryRepository;
+import pe.valentina.inventory.catalog.domain.model.product.gateways.ProductRepository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -36,6 +38,9 @@ class CategoryUseCaseTest {
 
     @Mock
     private CategoryRepository repository;
+
+    @Mock
+    private ProductRepository productRepository;
 
     @InjectMocks
     private CategoryUseCase useCase;
@@ -202,8 +207,9 @@ class CategoryUseCaseTest {
     }
 
     @Test
-    void deleteDelegatesWhenCategoryHasNoActiveChildren() {
+    void deleteDelegatesWhenCategoryHasNoActiveChildrenNorProducts() {
         when(repository.findChildren(MANGA_CORTA.id())).thenReturn(Flux.empty());
+        when(productRepository.existsByCategoryId(MANGA_CORTA.id())).thenReturn(Mono.just(false));
         when(repository.delete(MANGA_CORTA.id())).thenReturn(Mono.empty());
 
         StepVerifier.create(useCase.delete(MANGA_CORTA.id()))
@@ -219,6 +225,19 @@ class CategoryUseCaseTest {
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(CategoryHasActiveChildrenException.class)
                         .hasMessage("Category has active children: " + ROPA.id()))
+                .verify();
+        verify(repository, never()).delete(any());
+    }
+
+    @Test
+    void deleteRejectsCategoryWithActiveProducts() {
+        when(repository.findChildren(MANGA_CORTA.id())).thenReturn(Flux.empty());
+        when(productRepository.existsByCategoryId(MANGA_CORTA.id())).thenReturn(Mono.just(true));
+
+        StepVerifier.create(useCase.delete(MANGA_CORTA.id()))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(CategoryHasActiveProductsException.class)
+                        .hasMessage("Category has active products: " + MANGA_CORTA.id()))
                 .verify();
         verify(repository, never()).delete(any());
     }

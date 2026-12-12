@@ -15,10 +15,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import pe.valentina.inventory.catalog.domain.model.unitofmeasure.UnitOfMeasure;
 import pe.valentina.inventory.catalog.domain.model.unitofmeasure.exceptions.DuplicateUnitOfMeasureCodeException;
+import pe.valentina.inventory.catalog.domain.model.unitofmeasure.exceptions.UnitOfMeasureHasActiveProductsException;
 import pe.valentina.inventory.catalog.domain.model.unitofmeasure.exceptions.UnitOfMeasureNotFoundException;
 import pe.valentina.inventory.catalog.domain.usecase.unitofmeasure.UnitOfMeasureUseCase;
 import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.RouterRest;
 import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.category.CategoryHandler;
+import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.product.ProductHandler;
 import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.response.ErrorHandler;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -37,7 +39,7 @@ class UnitOfMeasureRouterTest {
         UnitOfMeasureHandler handler = new UnitOfMeasureHandler(
                 useCase, Validation.buildDefaultValidatorFactory().getValidator());
         client = WebTestClient.bindToRouterFunction(new RouterRest().routerFunction(
-                        handler, mock(CategoryHandler.class), new ErrorHandler()))
+                        handler, mock(CategoryHandler.class), mock(ProductHandler.class), new ErrorHandler()))
                 .build();
     }
 
@@ -264,5 +266,17 @@ class UnitOfMeasureRouterTest {
                 .jsonPath("$.code").isEqualTo(404)
                 .jsonPath("$.type").isEqualTo("NOT_FOUND")
                 .jsonPath("$.data").isEqualTo("Unit of measure not found: " + KG.id());
+    }
+
+    @Test
+    void deleteReturnsConflictWhenUnitHasActiveProducts() {
+        when(useCase.delete(KG.id())).thenReturn(Mono.error(new UnitOfMeasureHasActiveProductsException(KG.id())));
+
+        client.delete().uri(BASE + "/{id}", KG.id())
+                .exchange()
+                .expectStatus().isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.type").isEqualTo("CONFLICT")
+                .jsonPath("$.data").isEqualTo("Unit of measure has active products: " + KG.id());
     }
 }

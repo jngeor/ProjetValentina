@@ -3,7 +3,9 @@ package pe.valentina.inventory.catalog.domain.usecase.unitofmeasure;
 import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
+import pe.valentina.inventory.catalog.domain.model.product.gateways.ProductRepository;
 import pe.valentina.inventory.catalog.domain.model.unitofmeasure.UnitOfMeasure;
+import pe.valentina.inventory.catalog.domain.model.unitofmeasure.exceptions.UnitOfMeasureHasActiveProductsException;
 import pe.valentina.inventory.catalog.domain.model.unitofmeasure.gateways.UnitOfMeasureRepository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -12,6 +14,7 @@ import reactor.core.publisher.Mono;
 public class UnitOfMeasureUseCase {
 
     private final UnitOfMeasureRepository repository;
+    private final ProductRepository productRepository;
 
     public Mono<UnitOfMeasure> create(String code, String name) {
         return repository.create(code, name);
@@ -34,6 +37,9 @@ public class UnitOfMeasureUseCase {
     }
 
     public Mono<Void> delete(UUID id) {
-        return repository.delete(id);
+        return productRepository.existsByBaseUnitOfMeasureId(id)
+                .flatMap(hasProducts -> hasProducts
+                        ? Mono.<Void>error(new UnitOfMeasureHasActiveProductsException(id))
+                        : repository.delete(id));
     }
 }
