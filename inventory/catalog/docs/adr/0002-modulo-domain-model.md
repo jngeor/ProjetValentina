@@ -11,8 +11,9 @@ En arquitectura limpia el modelo de dominio no debe depender de frameworks ni de
 ## Decisión
 
 - Módulo `domain/model`, `artifactId` `model`, paquete `pe.valentina.inventory.catalog.domain.model`.
-- Contiene **solo records, interfaces y excepciones**:
+- Contiene **solo records, enums, interfaces y excepciones**:
   - Los **records** representan las clases del dominio (por ejemplo, `UnitOfMeasure`).
+  - Los **enums** son valores cerrados del dominio, sin lógica (por ejemplo, `ProductType`, ver ADR 0017).
   - Las **interfaces** son contratos (gateways) que se implementan en **otros módulos**.
   - Las **excepciones** del dominio, sin lógica (ver ADR 0012).
 - Las interfaces de acceso a datos van en el subpaquete `gateways` de cada clase del dominio:

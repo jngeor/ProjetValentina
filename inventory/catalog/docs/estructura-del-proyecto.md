@@ -4,11 +4,14 @@ Este documento describe cómo está organizado `catalog` y cómo agregar una nue
 siguiendo la misma estructura. `UnitOfMeasure` es el ejemplo de referencia: cada paso apunta a sus clases.
 `Category` es el ejemplo de una entidad con **jerarquía y reglas de negocio**; lo que agrega está en
 [Entidades con jerarquía y reglas](#entidades-con-jerarquía-y-reglas).
+`Product` es el ejemplo de una entidad que **referencia a otras**; lo que agrega está en
+[Entidades que referencian a otras](#entidades-que-referencian-a-otras).
 
-| Entidad         | Qué ilustra                                                        | ADR  |
-|-----------------|--------------------------------------------------------------------|------|
-| `UnitOfMeasure` | CRUD básico: el caso de uso solo delega en el gateway               | 0004 |
-| `Category`      | Relación con un padre (llave foránea a sí misma) y reglas en el caso de uso | 0016 |
+| Entidad         | Qué ilustra                                                                        | ADR  |
+|-----------------|------------------------------------------------------------------------------------|------|
+| `UnitOfMeasure` | CRUD básico (su única regla, no borrar con productos, viene de `Product`)           | 0004 |
+| `Category`      | Relación con un padre (llave foránea a sí misma) y reglas en el caso de uso         | 0016 |
+| `Product`       | Llaves foráneas a otras entidades, campos inmutables, enum y búsqueda sin mayúsculas | 0017 |
 
 Las decisiones y sus motivos están en los ADRs de [`docs/adr/`](adr/).
 
@@ -19,7 +22,7 @@ inventory/catalog/
 ├── pom.xml                                  pom padre (Spring Boot, Reactor, Lombok, JaCoCo)
 ├── lombok.config
 ├── domain/
-│   ├── model/                               records + interfaces (gateways) + excepciones
+│   ├── model/                               records + enums + interfaces (gateways) + excepciones
 │   └── usecase/                             casos de uso
 ├── infrastructure/
 │   ├── driven-adapters/
@@ -34,7 +37,7 @@ inventory/catalog/
 
 | Módulo             | Responsabilidad                                         | Depende de          | ADR        |
 |--------------------|---------------------------------------------------------|---------------------|------------|
-| `model`            | Records, gateways y excepciones del dominio             | —                   | 0002, 0003, 0012 |
+| `model`            | Records, enums, gateways y excepciones del dominio      | —                   | 0002, 0003, 0012 |
 | `usecase`          | Casos de uso; Java puro, sin Spring                     | `model`             | 0010       |
 | `r2dbc-postgresql` | Implementa los gateways con Spring Data R2DBC + Flyway  | `model`             | 0006       |
 | `reactive-web`     | Expone los casos de uso por HTTP                        | `usecase`           | 0011       |
@@ -108,8 +111,10 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 
 - Clase concreta con `@RequiredArgsConstructor`; recibe el gateway por constructor.
 - Sin logs. Las reglas de negocio se agregan decidiéndolas una por una y se documentan en el ADR de la entidad.
-- Si no hay reglas, solo delega (`UnitOfMeasureUseCase`). Si las hay, se validan antes de llamar al gateway
-  de escritura y terminan con la excepción del dominio correspondiente (`CategoryUseCase`).
+- Si no hay reglas, solo delega. Si las hay, se validan antes de llamar al gateway de escritura y terminan
+  con la excepción del dominio correspondiente (`CategoryUseCase`, `ProductUseCase`).
+- Si una regla necesita datos de otra entidad, el caso de uso recibe también el gateway de esa entidad
+  (`ProductUseCase` recibe `CategoryRepository` y `UnitOfMeasureRepository`).
 
 ### 4. Registro del bean: `applications/app-service`
 
@@ -177,6 +182,45 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 
 - `PUT` reemplaza la categoría completa: un cuerpo sin `parentCategoryId` la deja como raíz.
 - `GET /api/v1/categories/{id}/children` lista los hijos directos; responde 404 si `{id}` no existe.
+
+## Entidades que referencian a otras
+
+`Product` sigue los mismos 6 pasos y agrega lo siguiente (detalle en el ADR 0017):
+
+### Referencias
+
+- El record guarda solo los ids (`categoryId`, `baseUnitOfMeasureId`), y la respuesta de la API también.
+- La migración `V3__create_product.sql` declara una llave foránea con nombre propio por cada referencia; el
+  adaptador traduce cada una a la excepción 404 de la entidad referenciada (`CategoryNotFoundException`,
+  `UnitOfMeasureNotFoundException`) y cualquier otra violación al duplicado del `sku`.
+- El caso de uso valida que las entidades referenciadas existan **antes** de escribir; la llave foránea queda
+  como respaldo.
+
+### Borrado de la entidad referenciada
+
+- Una entidad referenciada no se puede borrar si tiene registros activos que la usan. Para eso el gateway de
+  quien referencia ofrece `existsBy<Referencia>` (`existsByCategoryId`, `existsByBaseUnitOfMeasureId`), y el
+  caso de uso de la entidad referenciada lo consulta en `delete`.
+- Al agregar una entidad que referencia a otra, hay que tocar también el caso de uso de la referenciada, su
+  bean en `UseCaseConfig` (recibe un gateway más) y su ADR.
+
+### Campos inmutables
+
+- `sku`, `baseUnitOfMeasureId` y `type` no cambian después de crear el producto. El `PUT` usa el mismo DTO;
+  el caso de uso lee el registro actual y, si uno de esos valores es distinto, responde 409 con una excepción
+  `Product<Campo>ChangeNotAllowedException` que extiende `ConflictException`.
+
+### Enum y búsqueda sin mayúsculas
+
+- `ProductType` es un enum en `domain/model`; en la tabla es `VARCHAR` con `CHECK`, y R2DBC lo mapea solo.
+  Un valor desconocido en el cuerpo de la petición responde 400.
+- La unicidad del `sku` usa un índice sobre `lower(sku)`, y `findBySku` es una `@Query` con `lower(...)` en
+  ambos lados.
+
+### API
+
+- `GET /api/v1/categories/{id}/products` cuelga de categorías pero lo atiende `ProductHandler`, porque devuelve
+  productos.
 
 ## Ejecutar
 

@@ -19,7 +19,8 @@ public record UnitOfMeasure(UUID id, String code, String name)
 - `id` es un **UUID v4**.
 - **Sin validaciones** en el record.
 - **Sin conversiones ni unidad padre** por ahora. Las conversiones entre unidades (universales o por empaque
-  de producto, con factor `BigDecimal`) se diseñarán cuando exista `Product`.
+  de producto, con factor `BigDecimal`) se diseñarán cuando exista `Product`. `Product` ya existe (ADR 0017),
+  y las conversiones quedaron para un ticket propio.
 
 ### Campos
 
@@ -50,6 +51,8 @@ public record UnitOfMeasure(UUID id, String code, String name)
   terminan con `UnitOfMeasureNotFoundException` (ver ADR 0012).
 - Si el código ya lo tiene otra unidad activa, `create` y `update` terminan con
   `DuplicateUnitOfMeasureCodeException` (ver ADR 0012).
+- Desde `Product` (ADR 0017), no se puede borrar una unidad que sea la unidad base de productos activos:
+  `UnitOfMeasureUseCase.delete` termina con `UnitOfMeasureHasActiveProductsException` (409).
 
 ## Consecuencias
 

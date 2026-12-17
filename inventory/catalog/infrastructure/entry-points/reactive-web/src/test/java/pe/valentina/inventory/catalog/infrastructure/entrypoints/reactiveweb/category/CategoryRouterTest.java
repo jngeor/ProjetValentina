@@ -16,12 +16,14 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import pe.valentina.inventory.catalog.domain.model.category.Category;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryCycleException;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryHasActiveChildrenException;
+import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryHasActiveProductsException;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryMaxDepthExceededException;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryNotFoundException;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.DuplicateCategoryNameException;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.ParentCategoryNotFoundException;
 import pe.valentina.inventory.catalog.domain.usecase.category.CategoryUseCase;
 import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.RouterRest;
+import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.product.ProductHandler;
 import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.response.ErrorHandler;
 import pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.unitofmeasure.UnitOfMeasureHandler;
 import reactor.core.publisher.Flux;
@@ -42,7 +44,7 @@ class CategoryRouterTest {
         CategoryHandler handler = new CategoryHandler(
                 useCase, Validation.buildDefaultValidatorFactory().getValidator());
         client = WebTestClient.bindToRouterFunction(new RouterRest().routerFunction(
-                        mock(UnitOfMeasureHandler.class), handler, new ErrorHandler()))
+                        mock(UnitOfMeasureHandler.class), handler, mock(ProductHandler.class), new ErrorHandler()))
                 .build();
     }
 
@@ -270,5 +272,17 @@ class CategoryRouterTest {
                 .expectBody()
                 .jsonPath("$.type").isEqualTo("CONFLICT")
                 .jsonPath("$.data").isEqualTo("Category has active children: " + ROPA.id());
+    }
+
+    @Test
+    void deleteReturnsConflictWhenCategoryHasActiveProducts() {
+        when(useCase.delete(ROPA.id())).thenReturn(Mono.error(new CategoryHasActiveProductsException(ROPA.id())));
+
+        client.delete().uri(BASE + "/{id}", ROPA.id())
+                .exchange()
+                .expectStatus().isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.type").isEqualTo("CONFLICT")
+                .jsonPath("$.data").isEqualTo("Category has active products: " + ROPA.id());
     }
 }

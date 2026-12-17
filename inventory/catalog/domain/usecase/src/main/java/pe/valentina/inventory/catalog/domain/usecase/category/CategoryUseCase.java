@@ -7,16 +7,18 @@ import lombok.RequiredArgsConstructor;
 import pe.valentina.inventory.catalog.domain.model.category.Category;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryCycleException;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryHasActiveChildrenException;
+import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryHasActiveProductsException;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryMaxDepthExceededException;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.CategoryNotFoundException;
 import pe.valentina.inventory.catalog.domain.model.category.exceptions.ParentCategoryNotFoundException;
 import pe.valentina.inventory.catalog.domain.model.category.gateways.CategoryRepository;
+import pe.valentina.inventory.catalog.domain.model.product.gateways.ProductRepository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
  * Category operations plus the hierarchy rules of ADR 0016: the parent must exist, no cycles,
- * at most {@value #MAX_DEPTH} levels and no deleting a category with active children.
+ * at most {@value #MAX_DEPTH} levels and no deleting a category with active children or products (ADR 0017).
  */
 @RequiredArgsConstructor
 public class CategoryUseCase {
@@ -24,6 +26,7 @@ public class CategoryUseCase {
     static final int MAX_DEPTH = 3;
 
     private final CategoryRepository repository;
+    private final ProductRepository productRepository;
 
     public Mono<Category> create(String name, String description, UUID parentCategoryId) {
         if (parentCategoryId == null) {
@@ -69,7 +72,10 @@ public class CategoryUseCase {
         return repository.findChildren(id)
                 .hasElements()
                 .flatMap(hasChildren -> hasChildren
-                        ? Mono.<Void>error(new CategoryHasActiveChildrenException(id))
+                        ? Mono.<Boolean>error(new CategoryHasActiveChildrenException(id))
+                        : productRepository.existsByCategoryId(id))
+                .flatMap(hasProducts -> hasProducts
+                        ? Mono.<Void>error(new CategoryHasActiveProductsException(id))
                         : repository.delete(id));
     }
 

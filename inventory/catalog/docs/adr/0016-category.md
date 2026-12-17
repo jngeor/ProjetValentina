@@ -50,6 +50,7 @@ Se aplican en el usecase (ADR 0010):
 | Una categoría no puede tener como padre a sí misma ni a un descendiente     | `update`                       | `CategoryCycleException`              | 409  |
 | La jerarquía tiene **3 niveles como máximo** (raíz = 1, hijo = 2, nieto = 3) | `create`, `update`             | `CategoryMaxDepthExceededException`   | 409  |
 | No se puede borrar una categoría con hijos activos                          | `delete`                       | `CategoryHasActiveChildrenException`  | 409  |
+| No se puede borrar una categoría con productos activos (desde ADR 0017)     | `delete`                       | `CategoryHasActiveProductsException`  | 409  |
 
 - El ciclo se detecta recorriendo **todos los ancestros** del nuevo padre.
 - Al cambiar el padre en `update` se cuenta también la profundidad de los **descendientes** de la categoría:
@@ -87,6 +88,7 @@ Mismas convenciones que `UnitOfMeasure` (ADR 0011): respuesta estándar, validac
 | GET    | `/api/v1/categories`                  | Listar                           | 200   |
 | GET    | `/api/v1/categories/{id}`             | Buscar por id                    | 200   |
 | GET    | `/api/v1/categories/{id}/children`    | Hijos directos y activos         | 200; 404 si `{id}` no existe |
+| GET    | `/api/v1/categories/{id}/products`    | Productos directos (ADR 0017)    | 200; 404 si `{id}` no existe |
 | PUT    | `/api/v1/categories/{id}`             | Actualizar (incluye mover)       | 200   |
 | DELETE | `/api/v1/categories/{id}`             | Borrar                           | 200, con `data: null`; 404 si no existe |
 

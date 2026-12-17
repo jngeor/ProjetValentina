@@ -1,5 +1,8 @@
 package pe.valentina.inventory.catalog.domain.usecase.unitofmeasure;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -10,7 +13,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import pe.valentina.inventory.catalog.domain.model.product.gateways.ProductRepository;
 import pe.valentina.inventory.catalog.domain.model.unitofmeasure.UnitOfMeasure;
+import pe.valentina.inventory.catalog.domain.model.unitofmeasure.exceptions.UnitOfMeasureHasActiveProductsException;
 import pe.valentina.inventory.catalog.domain.model.unitofmeasure.gateways.UnitOfMeasureRepository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -23,6 +28,9 @@ class UnitOfMeasureUseCaseTest {
 
     @Mock
     private UnitOfMeasureRepository repository;
+
+    @Mock
+    private ProductRepository productRepository;
 
     @InjectMocks
     private UnitOfMeasureUseCase useCase;
@@ -73,12 +81,25 @@ class UnitOfMeasureUseCaseTest {
     }
 
     @Test
-    void deleteDelegatesToRepository() {
+    void deleteDelegatesWhenUnitHasNoActiveProducts() {
+        when(productRepository.existsByBaseUnitOfMeasureId(KG.id())).thenReturn(Mono.just(false));
         when(repository.delete(KG.id())).thenReturn(Mono.empty());
 
         StepVerifier.create(useCase.delete(KG.id()))
                 .verifyComplete();
 
         verify(repository).delete(KG.id());
+    }
+
+    @Test
+    void deleteRejectsUnitWithActiveProducts() {
+        when(productRepository.existsByBaseUnitOfMeasureId(KG.id())).thenReturn(Mono.just(true));
+
+        StepVerifier.create(useCase.delete(KG.id()))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(UnitOfMeasureHasActiveProductsException.class)
+                        .hasMessage("Unit of measure has active products: " + KG.id()))
+                .verify();
+        verify(repository, never()).delete(any());
     }
 }

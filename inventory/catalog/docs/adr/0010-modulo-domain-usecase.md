@@ -23,7 +23,10 @@ que coordinan los gateways del dominio y donde vivirán las reglas de negocio.
   Esa clase queda excluida de la cobertura (ver ADR 0007).
 - Por ahora los casos de uso **solo delegan** en los gateways. Las reglas de negocio (validaciones, errores
   del dominio, ...) se agregan después, decidiéndolas una por una. La primera clase con reglas es
-  `CategoryUseCase`: valida la jerarquía de categorías (ver ADR 0016).
+  `CategoryUseCase`: valida la jerarquía de categorías (ver ADR 0016). Con `Product` (ADR 0017) también
+  tienen reglas `ProductUseCase` y `UnitOfMeasureUseCase`.
+- Un caso de uso puede recibir **gateways de otras clases del dominio** cuando una regla lo requiere
+  (por ejemplo, `CategoryUseCase` recibe `ProductRepository` para no borrar categorías con productos).
 - **No loguea** (ver ADR 0009).
 - Tests **unitarios sin Spring**: JUnit, Mockito, AssertJ y reactor-test, con versiones del BOM de Spring Boot.
   Los gateways se simulan con Mockito.
