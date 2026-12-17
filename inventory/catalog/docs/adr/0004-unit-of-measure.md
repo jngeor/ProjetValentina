@@ -18,6 +18,8 @@ public record UnitOfMeasure(UUID id, String code, String name)
 - Paquete: `pe.valentina.inventory.catalog.domain.model.unitofmeasure`.
 - `id` es un **UUID v4**.
 - **Sin validaciones** en el record.
+- Desde el ADR 0018 el record termina con `Instant createdAt, Instant updatedAt`, y `create` y `delete` del
+  gateway reciben la fecha que asigna el caso de uso.
 - **Sin conversiones ni unidad padre** por ahora. Las conversiones entre unidades (universales o por empaque
   de producto, con factor `BigDecimal`) se diseñarán cuando exista `Product`. `Product` ya existe (ADR 0017),
   y las conversiones quedaron para un ticket propio.

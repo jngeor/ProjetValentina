@@ -24,6 +24,8 @@ public record Product(UUID id, String sku, String name, String description, UUID
 - Paquete: `pe.valentina.inventory.catalog.domain.model.product`.
 - `id` es un **UUID v4**.
 - **Sin validaciones** en el record.
+- Desde el ADR 0018 el record termina con `Instant createdAt, Instant updatedAt`, y `create` y `delete` del
+  gateway reciben la fecha que asigna el caso de uso.
 - `ProductType` es un enum del dominio con `GOOD` (bien) y `SERVICE` (servicio). Agregar un valor (por ejemplo,
   kit) es una migración nueva que amplíe el `CHECK`.
 - La categoría y la unidad base se guardan **solo como id**.
@@ -117,7 +119,8 @@ Mismas convenciones que `UnitOfMeasure` (ADR 0011).
 ### Fuera de este ADR (tickets propios)
 
 - **Conversiones y presentaciones** (por ejemplo, 1 caja = 12 unidades), pendientes desde el ADR 0004.
-- **Auditoría** (`createdAt`, `updatedAt`, `createdBy`), transversal a todas las entidades.
+- **Auditoría** (`createdAt`, `updatedAt`, `createdBy`), transversal a todas las entidades. `createdAt` y
+  `updatedAt` se resolvieron en el ADR 0018; `createdBy` espera a la autenticación.
 - **Segunda etapa del producto**: control por lote o serie, vencimiento, compra/venta, códigos de barras, marca,
   datos físicos y fiscales.
 

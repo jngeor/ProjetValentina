@@ -6,6 +6,8 @@ siguiendo la misma estructura. `UnitOfMeasure` es el ejemplo de referencia: cada
 [Entidades con jerarquía y reglas](#entidades-con-jerarquía-y-reglas).
 `Product` es el ejemplo de una entidad que **referencia a otras**; lo que agrega está en
 [Entidades que referencian a otras](#entidades-que-referencian-a-otras).
+Todas las entidades llevan los campos de auditoría `createdAt` y `updatedAt`; cómo se asignan está en
+[Campos de auditoría](#campos-de-auditoría).
 
 | Entidad         | Qué ilustra                                                                        | ADR  |
 |-----------------|------------------------------------------------------------------------------------|------|
@@ -51,6 +53,8 @@ Todos los módulos heredan del pom padre `reactor-core` y Lombok.
   con **un subpaquete por entidad** en cada módulo (ADR 0001).
 - **Reactivo de punta a punta**: `Mono` / `Flux` (ADR 0003).
 - **Borrado lógico siempre**: columna `active`, no expuesta en el dominio (ADR 0006).
+- **Auditoría siempre**: `createdAt` y `updatedAt` (`Instant`, UTC) en el record, la tabla y la respuesta;
+  los asigna el caso de uso con un `Clock` (ADR 0018).
 - **Logs** solo en los adaptadores (ADR 0009).
 - **Respuesta estándar** `ApiResponse` (`code`, `type`, `data`) en todos los endpoints (ADR 0011).
 - **Cobertura** ≥ 90% de líneas y ramas por módulo; las exclusiones se deciden en conjunto (ADR 0007).
@@ -69,9 +73,10 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 | Excepción `...domain.model.<entidad>.exceptions.<Entidad>NotFoundException` | `UnitOfMeasureNotFoundException`  |
 | Excepción `...domain.model.<entidad>.exceptions.Duplicate<Entidad><Campo>Exception`, una por campo único | `DuplicateUnitOfMeasureCodeException` |
 
-- El record no tiene validaciones ni lógica, ni la columna `active`.
+- El record no tiene validaciones ni lógica, ni la columna `active`. Termina con `Instant createdAt, Instant updatedAt`.
 - Los campos (tipo, columna, obligatorio, largo máximo, único) se definen en el ADR de la entidad, como en el ADR 0004.
 - El `id` es `UUID` v4 y lo genera la implementación de `create`.
+- En el gateway, `create` recibe al final `Instant createdAt` y `delete` recibe `(UUID id, Instant deletedAt)`.
 - Las excepciones extienden `NotFoundException` (404), `DuplicateException` (409) o `ConflictException` (409)
   de `...domain.model.exceptions` y llevan un mensaje en inglés con el dato que falló (ADR 0012).
   `ConflictException` es para reglas de negocio que no son duplicados, con nombre `<Entidad><Regla>Exception`.
@@ -89,12 +94,15 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 | Clase pública `...r2dbcpostgresql.<entidad>.<Entidad>Adapter`                  | `UnitOfMeasureAdapter`               |
 | Test de integración `<Entidad>AdapterTest`                                     | `UnitOfMeasureAdapterTest`           |
 
-- La tabla incluye `active BOOLEAN NOT NULL DEFAULT TRUE`.
+- La tabla incluye `active BOOLEAN NOT NULL DEFAULT TRUE`, `created_at TIMESTAMPTZ NOT NULL` y
+  `updated_at TIMESTAMPTZ NOT NULL`, estas dos **sin** `DEFAULT`.
 - Cada campo único de negocio lleva un **índice único parcial** `... WHERE active`.
 - `V<n>` es el siguiente número libre; las migraciones ya aplicadas no se modifican.
-- El repositorio solo consulta registros activos (`...AndActiveTrue`) y tiene un `deactivate` con `@Modifying`.
+- El repositorio solo consulta registros activos (`...AndActiveTrue`) y tiene un `deactivate(id, updatedAt)` con
+  `@Modifying` que también actualiza `updated_at`.
 - El adaptador:
-  - crea con `R2dbcEntityTemplate.insert` (el `id` se genera antes de guardar);
+  - crea con `R2dbcEntityTemplate.insert` (el `id` se genera antes de guardar), con `createdAt` en ambas fechas;
+  - al actualizar conserva el `createdAt` de la fila actual y usa el `updatedAt` del record;
   - loguea `INFO` al crear, actualizar y borrar, `DEBUG` en las lecturas y `WARN` si no existe al actualizar o borrar;
   - emite `<Entidad>NotFoundException` si no existe al actualizar o borrar, y traduce
     `DataIntegrityViolationException` a `Duplicate<Entidad><Campo>Exception`. Si la tabla tiene más
@@ -109,7 +117,7 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 | Clase `...domain.usecase.<entidad>.<Entidad>UseCase`       | `UnitOfMeasureUseCase`     |
 | Test unitario `<Entidad>UseCaseTest` (Mockito, sin Spring) | `UnitOfMeasureUseCaseTest` |
 
-- Clase concreta con `@RequiredArgsConstructor`; recibe el gateway por constructor.
+- Clase concreta con `@RequiredArgsConstructor`; recibe el gateway y el `java.time.Clock` por constructor.
 - Sin logs. Las reglas de negocio se agregan decidiéndolas una por una y se documentan en el ADR de la entidad.
 - Si no hay reglas, solo delega. Si las hay, se validan antes de llamar al gateway de escritura y terminan
   con la excepción del dominio correspondiente (`CategoryUseCase`, `ProductUseCase`).
@@ -118,7 +126,7 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 
 ### 4. Registro del bean: `applications/app-service`
 
-- Agregar un método `@Bean` para `<Entidad>UseCase` en `...config.UseCaseConfig`.
+- Agregar un método `@Bean` para `<Entidad>UseCase` en `...config.UseCaseConfig`, que recibe el bean `Clock`.
 
 ### 5. API: `infrastructure/entry-points/reactive-web`
 
@@ -131,6 +139,8 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 | Test `<Entidad>RouterTest` (`WebTestClient` sobre `RouterRest`)             | `UnitOfMeasureRouterTest`     |
 
 - DTOs con `@Data @Builder @NoArgsConstructor @AllArgsConstructor`.
+- El DTO de salida incluye `createdAt` y `updatedAt`; el de entrada **no**. Al actualizar, el handler arma el
+  record con ambas fechas en `null`.
 - Un solo DTO de entrada para crear y actualizar, con Bean Validation y mensajes explícitos en inglés.
   Los límites coinciden con las columnas de la tabla.
 - Ruta base `/api/v1/<entidades-en-plural-con-guiones>`, con las mismas operaciones y códigos que UnitOfMeasure.
@@ -221,6 +231,21 @@ Las rutas de paquete se abrevian con `...` a partir de `pe.valentina.inventory.c
 
 - `GET /api/v1/categories/{id}/products` cuelga de categorías pero lo atiende `ProductHandler`, porque devuelve
   productos.
+
+## Campos de auditoría
+
+Transversal a todas las entidades (detalle en el ADR 0018):
+
+| Operación | Caso de uso                                       | Adaptador                                          |
+|-----------|---------------------------------------------------|----------------------------------------------------|
+| `create`  | pasa `clock.instant()` a `create`                 | guarda esa fecha en `created_at` y `updated_at`    |
+| `update`  | arma el record con `updatedAt = clock.instant()`  | conserva `created_at` de la fila actual            |
+| `delete`  | pasa `clock.instant()` a `delete`                 | `deactivate` pone `active = FALSE` y `updated_at`  |
+
+- La hora es siempre la del servidor, en UTC. El cliente no puede mandarla.
+- El bean `Clock` de `UseCaseConfig` avanza de a microsegundos, la precisión de `TIMESTAMPTZ`.
+- Los tests de casos de uso usan `Clock.fixed(...)` y comprueban la fecha que llega al gateway; los del adaptador
+  usan fechas fijas con microsegundos y comprueban que se guardan y se leen iguales.
 
 ## Ejecutar
 
