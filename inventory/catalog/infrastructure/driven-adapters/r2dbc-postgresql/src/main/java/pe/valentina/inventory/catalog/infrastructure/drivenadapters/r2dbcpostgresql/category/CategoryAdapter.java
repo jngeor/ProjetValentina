@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.infrastructure.drivenadapters.r2dbcpostgresql.category;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import lombok.extern.slf4j.Slf4j;
@@ -30,8 +31,9 @@ public class CategoryAdapter implements CategoryRepository {
     }
 
     @Override
-    public Mono<Category> create(String name, String description, UUID parentCategoryId) {
-        return template.insert(new CategoryEntity(UUID.randomUUID(), name, description, parentCategoryId, true))
+    public Mono<Category> create(String name, String description, UUID parentCategoryId, Instant createdAt) {
+        return template.insert(new CategoryEntity(UUID.randomUUID(), name, description, parentCategoryId, true,
+                        createdAt, createdAt))
                 .onErrorMap(DataIntegrityViolationException.class,
                         error -> translate(error, name, parentCategoryId))
                 .map(CategoryAdapter::toDomain)
@@ -63,7 +65,7 @@ public class CategoryAdapter implements CategoryRepository {
     public Mono<Category> update(Category category) {
         return repository.findByIdAndActiveTrue(category.id())
                 .flatMap(current -> repository.save(new CategoryEntity(current.id(), category.name(),
-                        category.description(), category.parentCategoryId(), true)))
+                        category.description(), category.parentCategoryId(), true, current.createdAt(), category.updatedAt())))
                 .onErrorMap(DataIntegrityViolationException.class,
                         error -> translate(error, category.name(), category.parentCategoryId()))
                 .map(CategoryAdapter::toDomain)
@@ -75,8 +77,8 @@ public class CategoryAdapter implements CategoryRepository {
     }
 
     @Override
-    public Mono<Void> delete(UUID id) {
-        return repository.deactivate(id)
+    public Mono<Void> delete(UUID id, Instant deletedAt) {
+        return repository.deactivate(id, deletedAt)
                 .flatMap(deactivated -> {
                     if (deactivated > 0) {
                         log.info("Category deleted: id={}", id);
@@ -96,6 +98,7 @@ public class CategoryAdapter implements CategoryRepository {
     }
 
     private static Category toDomain(CategoryEntity entity) {
-        return new Category(entity.id(), entity.name(), entity.description(), entity.parentCategoryId());
+        return new Category(entity.id(), entity.name(), entity.description(), entity.parentCategoryId(),
+                entity.createdAt(), entity.updatedAt());
     }
 }

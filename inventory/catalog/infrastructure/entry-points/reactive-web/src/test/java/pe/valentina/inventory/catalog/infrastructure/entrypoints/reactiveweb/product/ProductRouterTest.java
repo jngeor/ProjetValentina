@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.time.Instant;
 import java.util.UUID;
 
 import jakarta.validation.Validation;
@@ -34,8 +35,10 @@ class ProductRouterTest {
     private static final String BASE = "/api/v1/products";
     private static final UUID CATEGORY_ID = UUID.randomUUID();
     private static final UUID UNIT_ID = UUID.randomUUID();
+    private static final Instant CREATED_AT = Instant.parse("2026-12-01T10:00:00Z");
+    private static final Instant UPDATED_AT = Instant.parse("2026-12-17T15:30:00.123456Z");
     private static final Product CAMISA = new Product(UUID.randomUUID(), "CAM-001", "Camisa", "Algodón",
-            CATEGORY_ID, UNIT_ID, ProductType.GOOD);
+            CATEGORY_ID, UNIT_ID, ProductType.GOOD, CREATED_AT, CREATED_AT);
 
     private ProductUseCase useCase;
     private WebTestClient client;
@@ -78,6 +81,8 @@ class ProductRouterTest {
                 .jsonPath("$.data.description").isEqualTo("Algodón")
                 .jsonPath("$.data.categoryId").isEqualTo(CATEGORY_ID.toString())
                 .jsonPath("$.data.baseUnitOfMeasureId").isEqualTo(UNIT_ID.toString())
+                .jsonPath("$.data.createdAt").isEqualTo("2026-12-01T10:00:00Z")
+                .jsonPath("$.data.updatedAt").isEqualTo("2026-12-01T10:00:00Z")
                 .jsonPath("$.data.type").isEqualTo("GOOD");
     }
 
@@ -250,14 +255,19 @@ class ProductRouterTest {
 
     @Test
     void updateReturnsUpdatedProduct() {
-        when(useCase.update(CAMISA)).thenReturn(Mono.just(CAMISA));
+        when(useCase.update(new Product(CAMISA.id(), "CAM-001", "Camisa", "Algodón", CATEGORY_ID, UNIT_ID,
+                ProductType.GOOD, null, null)))
+                .thenReturn(Mono.just(new Product(CAMISA.id(), "CAM-001", "Camisa", "Algodón", CATEGORY_ID, UNIT_ID,
+                        ProductType.GOOD, CREATED_AT, UPDATED_AT)));
 
         client.put().uri(BASE + "/{id}", CAMISA.id()).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(body("CAM-001"))
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath("$.data.sku").isEqualTo("CAM-001");
+                .jsonPath("$.data.sku").isEqualTo("CAM-001")
+                .jsonPath("$.data.createdAt").isEqualTo("2026-12-01T10:00:00Z")
+                .jsonPath("$.data.updatedAt").isEqualTo("2026-12-17T15:30:00.123456Z");
     }
 
     @Test

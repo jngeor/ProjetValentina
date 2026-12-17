@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.domain.model.product.gateways;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import pe.valentina.inventory.catalog.domain.model.product.Product;
@@ -10,7 +11,7 @@ import reactor.core.publisher.Mono;
 public interface ProductRepository {
 
     Mono<Product> create(String sku, String name, String description, UUID categoryId, UUID baseUnitOfMeasureId,
-                         ProductType type);
+                         ProductType type, Instant createdAt);
 
     Mono<Product> findById(UUID id);
 
@@ -26,5 +27,5 @@ public interface ProductRepository {
 
     Mono<Product> update(Product product);
 
-    Mono<Void> delete(UUID id);
+    Mono<Void> delete(UUID id, Instant deletedAt);
 }

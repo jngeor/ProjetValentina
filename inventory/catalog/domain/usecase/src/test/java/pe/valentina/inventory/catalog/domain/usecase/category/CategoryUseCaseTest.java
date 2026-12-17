@@ -7,11 +7,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pe.valentina.inventory.catalog.domain.model.category.Category;
@@ -30,11 +33,14 @@ import reactor.test.StepVerifier;
 @ExtendWith(MockitoExtension.class)
 class CategoryUseCaseTest {
 
+    private static final Instant CREATED_AT = Instant.parse("2026-12-01T10:00:00Z");
+    private static final Instant NOW = Instant.parse("2026-12-17T15:30:00Z");
+
     // Ropa (1) > Camisas (2) > Manga corta (3)
-    private static final Category ROPA = new Category(UUID.randomUUID(), "Ropa", null, null);
-    private static final Category CAMISAS = new Category(UUID.randomUUID(), "Camisas", null, ROPA.id());
-    private static final Category MANGA_CORTA = new Category(UUID.randomUUID(), "Manga corta", null, CAMISAS.id());
-    private static final Category HOGAR = new Category(UUID.randomUUID(), "Hogar", null, null);
+    private static final Category ROPA = category("Ropa", null);
+    private static final Category CAMISAS = category("Camisas", ROPA.id());
+    private static final Category MANGA_CORTA = category("Manga corta", CAMISAS.id());
+    private static final Category HOGAR = category("Hogar", null);
 
     @Mock
     private CategoryRepository repository;
@@ -42,12 +48,16 @@ class CategoryUseCaseTest {
     @Mock
     private ProductRepository productRepository;
 
-    @InjectMocks
     private CategoryUseCase useCase;
 
+    @BeforeEach
+    void setUp() {
+        useCase = new CategoryUseCase(repository, productRepository, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
     @Test
-    void createRootDelegatesToRepository() {
-        when(repository.create("Ropa", null, null)).thenReturn(Mono.just(ROPA));
+    void createRootDelegatesWithServerTime() {
+        when(repository.create("Ropa", null, null, NOW)).thenReturn(Mono.just(ROPA));
 
         StepVerifier.create(useCase.create("Ropa", null, null))
                 .expectNext(ROPA)
@@ -58,7 +68,7 @@ class CategoryUseCaseTest {
     void createChildUpToThirdLevel() {
         when(repository.findById(CAMISAS.id())).thenReturn(Mono.just(CAMISAS));
         when(repository.findById(ROPA.id())).thenReturn(Mono.just(ROPA));
-        when(repository.create("Manga corta", null, CAMISAS.id())).thenReturn(Mono.just(MANGA_CORTA));
+        when(repository.create("Manga corta", null, CAMISAS.id(), NOW)).thenReturn(Mono.just(MANGA_CORTA));
 
         StepVerifier.create(useCase.create("Manga corta", null, CAMISAS.id()))
                 .expectNext(MANGA_CORTA)
@@ -75,7 +85,7 @@ class CategoryUseCaseTest {
                         .isInstanceOf(ParentCategoryNotFoundException.class)
                         .hasMessage("Parent category not found: " + parentId))
                 .verify();
-        verify(repository, never()).create(anyString(), any(), any());
+        verify(repository, never()).create(anyString(), any(), any(), any());
     }
 
     @Test
@@ -87,7 +97,7 @@ class CategoryUseCaseTest {
                         .isInstanceOf(CategoryMaxDepthExceededException.class)
                         .hasMessage("Category hierarchy cannot exceed 3 levels"))
                 .verify();
-        verify(repository, never()).create(anyString(), any(), any());
+        verify(repository, never()).create(anyString(), any(), any(), any());
     }
 
     @Test
@@ -132,31 +142,31 @@ class CategoryUseCaseTest {
     }
 
     @Test
-    void updateToRootDelegatesToRepository() {
-        Category moved = new Category(CAMISAS.id(), "Camisas", null, null);
-        when(repository.update(moved)).thenReturn(Mono.just(moved));
+    void updateToRootStampsUpdatedAtWithServerTime() {
+        Category moved = new Category(CAMISAS.id(), "Camisas", null, null, null, null);
+        when(repository.update(stamped(moved))).thenReturn(Mono.just(stamped(moved)));
 
         StepVerifier.create(useCase.update(moved))
-                .expectNext(moved)
+                .expectNext(stamped(moved))
                 .verifyComplete();
     }
 
     @Test
     void updateMovesSubtreeWithinMaxDepth() {
-        Category moved = new Category(CAMISAS.id(), "Camisas", null, HOGAR.id());
+        Category moved = new Category(CAMISAS.id(), "Camisas", null, HOGAR.id(), null, null);
         when(repository.findById(HOGAR.id())).thenReturn(Mono.just(HOGAR));
         when(repository.findChildren(CAMISAS.id())).thenReturn(Flux.just(MANGA_CORTA));
         when(repository.findChildren(MANGA_CORTA.id())).thenReturn(Flux.empty());
-        when(repository.update(moved)).thenReturn(Mono.just(moved));
+        when(repository.update(stamped(moved))).thenReturn(Mono.just(stamped(moved)));
 
         StepVerifier.create(useCase.update(moved))
-                .expectNext(moved)
+                .expectNext(stamped(moved))
                 .verifyComplete();
     }
 
     @Test
     void updateRejectsItselfAsParent() {
-        Category changed = new Category(ROPA.id(), "Ropa", null, ROPA.id());
+        Category changed = new Category(ROPA.id(), "Ropa", null, ROPA.id(), null, null);
         when(repository.findById(ROPA.id())).thenReturn(Mono.just(ROPA));
 
         StepVerifier.create(useCase.update(changed))
@@ -170,7 +180,7 @@ class CategoryUseCaseTest {
 
     @Test
     void updateRejectsDescendantAsParent() {
-        Category changed = new Category(ROPA.id(), "Ropa", null, MANGA_CORTA.id());
+        Category changed = new Category(ROPA.id(), "Ropa", null, MANGA_CORTA.id(), null, null);
         stubBranch();
 
         StepVerifier.create(useCase.update(changed))
@@ -184,7 +194,7 @@ class CategoryUseCaseTest {
         UUID parentId = UUID.randomUUID();
         when(repository.findById(parentId)).thenReturn(Mono.empty());
 
-        StepVerifier.create(useCase.update(new Category(HOGAR.id(), "Hogar", null, parentId)))
+        StepVerifier.create(useCase.update(new Category(HOGAR.id(), "Hogar", null, parentId, null, null)))
                 .expectError(ParentCategoryNotFoundException.class)
                 .verify();
         verify(repository, never()).update(any());
@@ -193,8 +203,8 @@ class CategoryUseCaseTest {
     @Test
     void updateRejectsMoveThatExceedsMaxDepth() {
         // Moving Hogar > Cocina under Camisas would put Cocina on level 4.
-        Category cocina = new Category(UUID.randomUUID(), "Cocina", null, HOGAR.id());
-        Category moved = new Category(HOGAR.id(), "Hogar", null, CAMISAS.id());
+        Category cocina = new Category(UUID.randomUUID(), "Cocina", null, HOGAR.id(), null, null);
+        Category moved = new Category(HOGAR.id(), "Hogar", null, CAMISAS.id(), null, null);
         when(repository.findById(CAMISAS.id())).thenReturn(Mono.just(CAMISAS));
         when(repository.findById(ROPA.id())).thenReturn(Mono.just(ROPA));
         when(repository.findChildren(HOGAR.id())).thenReturn(Flux.just(cocina));
@@ -210,11 +220,11 @@ class CategoryUseCaseTest {
     void deleteDelegatesWhenCategoryHasNoActiveChildrenNorProducts() {
         when(repository.findChildren(MANGA_CORTA.id())).thenReturn(Flux.empty());
         when(productRepository.existsByCategoryId(MANGA_CORTA.id())).thenReturn(Mono.just(false));
-        when(repository.delete(MANGA_CORTA.id())).thenReturn(Mono.empty());
+        when(repository.delete(MANGA_CORTA.id(), NOW)).thenReturn(Mono.empty());
 
         StepVerifier.create(useCase.delete(MANGA_CORTA.id()))
                 .verifyComplete();
-        verify(repository).delete(MANGA_CORTA.id());
+        verify(repository).delete(MANGA_CORTA.id(), NOW);
     }
 
     @Test
@@ -226,7 +236,7 @@ class CategoryUseCaseTest {
                         .isInstanceOf(CategoryHasActiveChildrenException.class)
                         .hasMessage("Category has active children: " + ROPA.id()))
                 .verify();
-        verify(repository, never()).delete(any());
+        verify(repository, never()).delete(any(), any());
     }
 
     @Test
@@ -239,7 +249,16 @@ class CategoryUseCaseTest {
                         .isInstanceOf(CategoryHasActiveProductsException.class)
                         .hasMessage("Category has active products: " + MANGA_CORTA.id()))
                 .verify();
-        verify(repository, never()).delete(any());
+        verify(repository, never()).delete(any(), any());
+    }
+
+    private static Category category(String name, UUID parentCategoryId) {
+        return new Category(UUID.randomUUID(), name, null, parentCategoryId, CREATED_AT, CREATED_AT);
+    }
+
+    private static Category stamped(Category category) {
+        return new Category(category.id(), category.name(), category.description(), category.parentCategoryId(),
+                null, NOW);
     }
 
     private void stubBranch() {

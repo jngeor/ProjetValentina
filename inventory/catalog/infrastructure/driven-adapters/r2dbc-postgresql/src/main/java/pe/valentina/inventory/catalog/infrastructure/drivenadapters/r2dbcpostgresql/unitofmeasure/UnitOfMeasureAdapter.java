@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.infrastructure.drivenadapters.r2dbcpostgresql.unitofmeasure;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import lombok.extern.slf4j.Slf4j;
@@ -26,8 +27,8 @@ public class UnitOfMeasureAdapter implements UnitOfMeasureRepository {
     }
 
     @Override
-    public Mono<UnitOfMeasure> create(String code, String name) {
-        return template.insert(new UnitOfMeasureEntity(UUID.randomUUID(), code, name, true))
+    public Mono<UnitOfMeasure> create(String code, String name, Instant createdAt) {
+        return template.insert(new UnitOfMeasureEntity(UUID.randomUUID(), code, name, true, createdAt, createdAt))
                 .onErrorMap(DataIntegrityViolationException.class,
                         error -> new DuplicateUnitOfMeasureCodeException(code))
                 .map(UnitOfMeasureAdapter::toDomain)
@@ -59,7 +60,8 @@ public class UnitOfMeasureAdapter implements UnitOfMeasureRepository {
     public Mono<UnitOfMeasure> update(UnitOfMeasure unitOfMeasure) {
         return repository.findByIdAndActiveTrue(unitOfMeasure.id())
                 .flatMap(current -> repository.save(
-                        new UnitOfMeasureEntity(current.id(), unitOfMeasure.code(), unitOfMeasure.name(), true)))
+                        new UnitOfMeasureEntity(current.id(), unitOfMeasure.code(), unitOfMeasure.name(), true,
+                                current.createdAt(), unitOfMeasure.updatedAt())))
                 .onErrorMap(DataIntegrityViolationException.class,
                         error -> new DuplicateUnitOfMeasureCodeException(unitOfMeasure.code()))
                 .map(UnitOfMeasureAdapter::toDomain)
@@ -71,8 +73,8 @@ public class UnitOfMeasureAdapter implements UnitOfMeasureRepository {
     }
 
     @Override
-    public Mono<Void> delete(UUID id) {
-        return repository.deactivate(id)
+    public Mono<Void> delete(UUID id, Instant deletedAt) {
+        return repository.deactivate(id, deletedAt)
                 .flatMap(deactivated -> {
                     if (deactivated > 0) {
                         log.info("Unit of measure deleted: id={}", id);
@@ -84,6 +86,6 @@ public class UnitOfMeasureAdapter implements UnitOfMeasureRepository {
     }
 
     private static UnitOfMeasure toDomain(UnitOfMeasureEntity entity) {
-        return new UnitOfMeasure(entity.id(), entity.code(), entity.name());
+        return new UnitOfMeasure(entity.id(), entity.code(), entity.name(), entity.createdAt(), entity.updatedAt());
     }
 }

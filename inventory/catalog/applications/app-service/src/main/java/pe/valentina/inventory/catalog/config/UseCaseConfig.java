@@ -1,5 +1,8 @@
 package pe.valentina.inventory.catalog.config;
 
+import java.time.Clock;
+import java.time.Duration;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import pe.valentina.inventory.catalog.domain.model.category.gateways.CategoryRepository;
@@ -12,21 +15,30 @@ import pe.valentina.inventory.catalog.domain.usecase.unitofmeasure.UnitOfMeasure
 @Configuration
 public class UseCaseConfig {
 
+    /**
+     * Server clock in UTC used to stamp createdAt/updatedAt (ADR 0018). It ticks in microseconds, the precision
+     * of PostgreSQL TIMESTAMPTZ, so the dates returned on write match the ones read back later.
+     */
+    @Bean
+    public Clock clock() {
+        return Clock.tick(Clock.systemUTC(), Duration.ofNanos(1_000));
+    }
+
     @Bean
     public UnitOfMeasureUseCase unitOfMeasureUseCase(UnitOfMeasureRepository unitOfMeasureRepository,
-                                                     ProductRepository productRepository) {
-        return new UnitOfMeasureUseCase(unitOfMeasureRepository, productRepository);
+                                                     ProductRepository productRepository, Clock clock) {
+        return new UnitOfMeasureUseCase(unitOfMeasureRepository, productRepository, clock);
     }
 
     @Bean
     public CategoryUseCase categoryUseCase(CategoryRepository categoryRepository,
-                                           ProductRepository productRepository) {
-        return new CategoryUseCase(categoryRepository, productRepository);
+                                           ProductRepository productRepository, Clock clock) {
+        return new CategoryUseCase(categoryRepository, productRepository, clock);
     }
 
     @Bean
     public ProductUseCase productUseCase(ProductRepository productRepository, CategoryRepository categoryRepository,
-                                         UnitOfMeasureRepository unitOfMeasureRepository) {
-        return new ProductUseCase(productRepository, categoryRepository, unitOfMeasureRepository);
+                                         UnitOfMeasureRepository unitOfMeasureRepository, Clock clock) {
+        return new ProductUseCase(productRepository, categoryRepository, unitOfMeasureRepository, clock);
     }
 }

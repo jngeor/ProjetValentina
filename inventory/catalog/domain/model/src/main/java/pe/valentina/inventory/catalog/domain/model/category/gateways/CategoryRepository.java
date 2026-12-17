@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.domain.model.category.gateways;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import pe.valentina.inventory.catalog.domain.model.category.Category;
@@ -8,7 +9,7 @@ import reactor.core.publisher.Mono;
 
 public interface CategoryRepository {
 
-    Mono<Category> create(String name, String description, UUID parentCategoryId);
+    Mono<Category> create(String name, String description, UUID parentCategoryId, Instant createdAt);
 
     Mono<Category> findById(UUID id);
 
@@ -18,5 +19,5 @@ public interface CategoryRepository {
 
     Mono<Category> update(Category category);
 
-    Mono<Void> delete(UUID id);
+    Mono<Void> delete(UUID id, Instant deletedAt);
 }

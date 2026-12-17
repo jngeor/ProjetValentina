@@ -7,11 +7,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pe.valentina.inventory.catalog.domain.model.category.Category;
@@ -34,11 +37,15 @@ import reactor.test.StepVerifier;
 @ExtendWith(MockitoExtension.class)
 class ProductUseCaseTest {
 
-    private static final Category ROPA = new Category(UUID.randomUUID(), "Ropa", null, null);
-    private static final Category HOGAR = new Category(UUID.randomUUID(), "Hogar", null, null);
-    private static final UnitOfMeasure UND = new UnitOfMeasure(UUID.randomUUID(), "UND", "Unidad");
+    private static final Instant CREATED_AT = Instant.parse("2026-12-01T10:00:00Z");
+    private static final Instant NOW = Instant.parse("2026-12-17T15:30:00Z");
+    private static final Category ROPA = new Category(UUID.randomUUID(), "Ropa", null, null, CREATED_AT, CREATED_AT);
+    private static final Category HOGAR =
+            new Category(UUID.randomUUID(), "Hogar", null, null, CREATED_AT, CREATED_AT);
+    private static final UnitOfMeasure UND =
+            new UnitOfMeasure(UUID.randomUUID(), "UND", "Unidad", CREATED_AT, CREATED_AT);
     private static final Product CAMISA = new Product(UUID.randomUUID(), "CAM-001", "Camisa", null, ROPA.id(),
-            UND.id(), ProductType.GOOD);
+            UND.id(), ProductType.GOOD, CREATED_AT, CREATED_AT);
 
     @Mock
     private ProductRepository repository;
@@ -49,14 +56,19 @@ class ProductUseCaseTest {
     @Mock
     private UnitOfMeasureRepository unitOfMeasureRepository;
 
-    @InjectMocks
     private ProductUseCase useCase;
 
+    @BeforeEach
+    void setUp() {
+        useCase = new ProductUseCase(repository, categoryRepository, unitOfMeasureRepository,
+                Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
     @Test
-    void createValidatesCategoryAndUnitThenDelegates() {
+    void createValidatesCategoryAndUnitThenDelegatesWithServerTime() {
         when(categoryRepository.findById(ROPA.id())).thenReturn(Mono.just(ROPA));
         when(unitOfMeasureRepository.findById(UND.id())).thenReturn(Mono.just(UND));
-        when(repository.create("CAM-001", "Camisa", null, ROPA.id(), UND.id(), ProductType.GOOD))
+        when(repository.create("CAM-001", "Camisa", null, ROPA.id(), UND.id(), ProductType.GOOD, NOW))
                 .thenReturn(Mono.just(CAMISA));
 
         StepVerifier.create(useCase.create("CAM-001", "Camisa", null, ROPA.id(), UND.id(), ProductType.GOOD))
@@ -75,7 +87,7 @@ class ProductUseCaseTest {
                         .isInstanceOf(CategoryNotFoundException.class)
                         .hasMessage("Category not found: " + categoryId))
                 .verify();
-        verify(repository, never()).create(anyString(), any(), any(), any(), any(), any());
+        verify(repository, never()).create(anyString(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -89,7 +101,7 @@ class ProductUseCaseTest {
                         .isInstanceOf(UnitOfMeasureNotFoundException.class)
                         .hasMessage("Unit of measure not found: " + unitId))
                 .verify();
-        verify(repository, never()).create(anyString(), any(), any(), any(), any(), any());
+        verify(repository, never()).create(anyString(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -141,15 +153,19 @@ class ProductUseCaseTest {
     }
 
     @Test
-    void updateChangesMutableFields() {
+    void updateChangesMutableFieldsAndStampsUpdatedAt() {
         Product changed = new Product(CAMISA.id(), "CAM-001", "Camisa blanca", "Algodón", HOGAR.id(), UND.id(),
-                ProductType.GOOD);
+                ProductType.GOOD, null, null);
+        Product stamped = new Product(CAMISA.id(), "CAM-001", "Camisa blanca", "Algodón", HOGAR.id(), UND.id(),
+                ProductType.GOOD, null, NOW);
+        Product updated = new Product(CAMISA.id(), "CAM-001", "Camisa blanca", "Algodón", HOGAR.id(), UND.id(),
+                ProductType.GOOD, CREATED_AT, NOW);
         when(repository.findById(CAMISA.id())).thenReturn(Mono.just(CAMISA));
         when(categoryRepository.findById(HOGAR.id())).thenReturn(Mono.just(HOGAR));
-        when(repository.update(changed)).thenReturn(Mono.just(changed));
+        when(repository.update(stamped)).thenReturn(Mono.just(updated));
 
         StepVerifier.create(useCase.update(changed))
-                .expectNext(changed)
+                .expectNext(updated)
                 .verifyComplete();
     }
 
@@ -169,7 +185,7 @@ class ProductUseCaseTest {
         when(repository.findById(CAMISA.id())).thenReturn(Mono.just(CAMISA));
 
         StepVerifier.create(useCase.update(new Product(CAMISA.id(), "CAM-002", "Camisa", null, ROPA.id(),
-                        UND.id(), ProductType.GOOD)))
+                        UND.id(), ProductType.GOOD, null, null)))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(ProductSkuChangeNotAllowedException.class)
                         .hasMessage("Product sku cannot be changed: " + CAMISA.id()))
@@ -182,7 +198,7 @@ class ProductUseCaseTest {
         when(repository.findById(CAMISA.id())).thenReturn(Mono.just(CAMISA));
 
         StepVerifier.create(useCase.update(new Product(CAMISA.id(), "CAM-001", "Camisa", null, ROPA.id(),
-                        UUID.randomUUID(), ProductType.GOOD)))
+                        UUID.randomUUID(), ProductType.GOOD, null, null)))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(ProductBaseUnitChangeNotAllowedException.class)
                         .hasMessage("Product base unit of measure cannot be changed: " + CAMISA.id()))
@@ -195,7 +211,7 @@ class ProductUseCaseTest {
         when(repository.findById(CAMISA.id())).thenReturn(Mono.just(CAMISA));
 
         StepVerifier.create(useCase.update(new Product(CAMISA.id(), "CAM-001", "Camisa", null, ROPA.id(),
-                        UND.id(), ProductType.SERVICE)))
+                        UND.id(), ProductType.SERVICE, null, null)))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(ProductTypeChangeNotAllowedException.class)
                         .hasMessage("Product type cannot be changed: " + CAMISA.id()))
@@ -210,18 +226,18 @@ class ProductUseCaseTest {
         when(categoryRepository.findById(categoryId)).thenReturn(Mono.empty());
 
         StepVerifier.create(useCase.update(new Product(CAMISA.id(), "CAM-001", "Camisa", null, categoryId,
-                        UND.id(), ProductType.GOOD)))
+                        UND.id(), ProductType.GOOD, null, null)))
                 .expectError(CategoryNotFoundException.class)
                 .verify();
         verify(repository, never()).update(any());
     }
 
     @Test
-    void deleteDelegatesToRepository() {
-        when(repository.delete(CAMISA.id())).thenReturn(Mono.empty());
+    void deleteDelegatesWithServerTime() {
+        when(repository.delete(CAMISA.id(), NOW)).thenReturn(Mono.empty());
 
         StepVerifier.create(useCase.delete(CAMISA.id()))
                 .verifyComplete();
-        verify(repository).delete(CAMISA.id());
+        verify(repository).delete(CAMISA.id(), NOW);
     }
 }

@@ -2,6 +2,7 @@ package pe.valentina.inventory.catalog.infrastructure.drivenadapters.r2dbcpostgr
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +29,10 @@ import reactor.test.StepVerifier;
 @SpringBootTest
 @Testcontainers
 class ProductAdapterTest {
+
+    private static final Instant CREATED_AT = Instant.parse("2026-12-01T10:00:00.123456Z");
+    private static final Instant UPDATED_AT = Instant.parse("2026-12-10T08:15:00.654321Z");
+    private static final Instant DELETED_AT = Instant.parse("2026-12-17T15:30:00Z");
 
     @Container
     @ServiceConnection
@@ -57,15 +62,15 @@ class ProductAdapterTest {
         template.delete(ProductEntity.class).all().block();
         template.getDatabaseClient().sql("DELETE FROM category").then().block();
         template.getDatabaseClient().sql("DELETE FROM unit_of_measure").then().block();
-        ropa = categories.create("Ropa", null, null).block();
-        hogar = categories.create("Hogar", null, null).block();
-        und = units.create("UND", "Unidad").block();
+        ropa = categories.create("Ropa", null, null, CREATED_AT).block();
+        hogar = categories.create("Hogar", null, null, CREATED_AT).block();
+        und = units.create("UND", "Unidad", CREATED_AT).block();
     }
 
     @Test
-    void createGeneratesIdAndPersistsAsActive() {
+    void createGeneratesIdAndPersistsAsActiveWithAuditDates() {
         StepVerifier.create(adapter.create("CAM-001", "Camisa blanca", "Algodón", ropa.id(), und.id(),
-                        ProductType.GOOD))
+                        ProductType.GOOD, CREATED_AT))
                 .assertNext(created -> {
                     assertThat(created.id()).isNotNull();
                     assertThat(created.id().version()).isEqualTo(4);
@@ -75,19 +80,25 @@ class ProductAdapterTest {
                     assertThat(created.categoryId()).isEqualTo(ropa.id());
                     assertThat(created.baseUnitOfMeasureId()).isEqualTo(und.id());
                     assertThat(created.type()).isEqualTo(ProductType.GOOD);
+                    assertThat(created.createdAt()).isEqualTo(CREATED_AT);
+                    assertThat(created.updatedAt()).isEqualTo(CREATED_AT);
                 })
                 .verifyComplete();
 
         StepVerifier.create(repository.findAll())
-                .assertNext(entity -> assertThat(entity.active()).isTrue())
+                .assertNext(entity -> {
+                    assertThat(entity.active()).isTrue();
+                    assertThat(entity.createdAt()).isEqualTo(CREATED_AT);
+                    assertThat(entity.updatedAt()).isEqualTo(CREATED_AT);
+                })
                 .verifyComplete();
     }
 
     @Test
     void createRejectsDuplicateActiveSkuIgnoringCase() {
-        adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD).block();
+        adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD, CREATED_AT).block();
 
-        StepVerifier.create(adapter.create("cam-001", "Otra", null, ropa.id(), und.id(), ProductType.GOOD))
+        StepVerifier.create(adapter.create("cam-001", "Otra", null, ropa.id(), und.id(), ProductType.GOOD, CREATED_AT))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(DuplicateProductSkuException.class)
                         .hasMessage("Product sku already exists: cam-001"))
@@ -96,11 +107,12 @@ class ProductAdapterTest {
 
     @Test
     void createAllowsSkuOfDeactivatedProduct() {
-        Product deactivated = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD)
-                .block();
-        adapter.delete(deactivated.id()).block();
+        Product deactivated = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(),
+                ProductType.GOOD, CREATED_AT).block();
+        adapter.delete(deactivated.id(), DELETED_AT).block();
 
-        StepVerifier.create(adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD))
+        StepVerifier.create(adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(),
+                        ProductType.GOOD, CREATED_AT))
                 .assertNext(created -> assertThat(created.id()).isNotEqualTo(deactivated.id()))
                 .verifyComplete();
     }
@@ -109,7 +121,8 @@ class ProductAdapterTest {
     void createRejectsMissingCategory() {
         UUID categoryId = UUID.randomUUID();
 
-        StepVerifier.create(adapter.create("CAM-001", "Camisa", null, categoryId, und.id(), ProductType.GOOD))
+        StepVerifier.create(adapter.create("CAM-001", "Camisa", null, categoryId, und.id(),
+                        ProductType.GOOD, CREATED_AT))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(CategoryNotFoundException.class)
                         .hasMessage("Category not found: " + categoryId))
@@ -120,7 +133,7 @@ class ProductAdapterTest {
     void createRejectsMissingUnitOfMeasure() {
         UUID unitId = UUID.randomUUID();
 
-        StepVerifier.create(adapter.create("CAM-001", "Camisa", null, ropa.id(), unitId, ProductType.GOOD))
+        StepVerifier.create(adapter.create("CAM-001", "Camisa", null, ropa.id(), unitId, ProductType.GOOD, CREATED_AT))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(UnitOfMeasureNotFoundException.class)
                         .hasMessage("Unit of measure not found: " + unitId))
@@ -129,8 +142,8 @@ class ProductAdapterTest {
 
     @Test
     void findByIdReturnsActiveProduct() {
-        Product created = adapter.create("SRV-001", "Instalación", null, hogar.id(), und.id(), ProductType.SERVICE)
-                .block();
+        Product created = adapter.create("SRV-001", "Instalación", null, hogar.id(), und.id(),
+                ProductType.SERVICE, CREATED_AT).block();
 
         StepVerifier.create(adapter.findById(created.id()))
                 .expectNext(created)
@@ -145,7 +158,8 @@ class ProductAdapterTest {
 
     @Test
     void findBySkuIgnoresCase() {
-        Product created = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD).block();
+        Product created = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(),
+                ProductType.GOOD, CREATED_AT).block();
 
         StepVerifier.create(adapter.findBySku("cam-001"))
                 .expectNext(created)
@@ -154,8 +168,9 @@ class ProductAdapterTest {
 
     @Test
     void findBySkuIgnoresDeactivatedProduct() {
-        Product created = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD).block();
-        adapter.delete(created.id()).block();
+        Product created = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(),
+                ProductType.GOOD, CREATED_AT).block();
+        adapter.delete(created.id(), DELETED_AT).block();
 
         StepVerifier.create(adapter.findBySku("CAM-001"))
                 .verifyComplete();
@@ -163,9 +178,11 @@ class ProductAdapterTest {
 
     @Test
     void findAllReturnsOnlyActiveProducts() {
-        Product camisa = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD).block();
-        Product mesa = adapter.create("MES-001", "Mesa", null, hogar.id(), und.id(), ProductType.GOOD).block();
-        adapter.delete(mesa.id()).block();
+        Product camisa = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(),
+                ProductType.GOOD, CREATED_AT).block();
+        Product mesa = adapter.create("MES-001", "Mesa", null, hogar.id(), und.id(),
+                ProductType.GOOD, CREATED_AT).block();
+        adapter.delete(mesa.id(), DELETED_AT).block();
 
         StepVerifier.create(adapter.findAll())
                 .expectNext(camisa)
@@ -174,10 +191,12 @@ class ProductAdapterTest {
 
     @Test
     void findByCategoryIdReturnsOnlyActiveProductsOfThatCategory() {
-        Product camisa = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD).block();
-        Product polo = adapter.create("POL-001", "Polo", null, ropa.id(), und.id(), ProductType.GOOD).block();
-        adapter.create("MES-001", "Mesa", null, hogar.id(), und.id(), ProductType.GOOD).block();
-        adapter.delete(polo.id()).block();
+        Product camisa = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(),
+                ProductType.GOOD, CREATED_AT).block();
+        Product polo = adapter.create("POL-001", "Polo", null, ropa.id(), und.id(),
+                ProductType.GOOD, CREATED_AT).block();
+        adapter.create("MES-001", "Mesa", null, hogar.id(), und.id(), ProductType.GOOD, CREATED_AT).block();
+        adapter.delete(polo.id(), DELETED_AT).block();
 
         StepVerifier.create(adapter.findByCategoryId(ropa.id()))
                 .expectNext(camisa)
@@ -186,55 +205,62 @@ class ProductAdapterTest {
 
     @Test
     void existsByCategoryIdCountsOnlyActiveProducts() {
-        Product camisa = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD).block();
+        Product camisa = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(),
+                ProductType.GOOD, CREATED_AT).block();
 
         StepVerifier.create(adapter.existsByCategoryId(ropa.id())).expectNext(true).verifyComplete();
         StepVerifier.create(adapter.existsByCategoryId(hogar.id())).expectNext(false).verifyComplete();
 
-        adapter.delete(camisa.id()).block();
+        adapter.delete(camisa.id(), DELETED_AT).block();
         StepVerifier.create(adapter.existsByCategoryId(ropa.id())).expectNext(false).verifyComplete();
     }
 
     @Test
     void existsByBaseUnitOfMeasureIdCountsOnlyActiveProducts() {
-        Product camisa = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD).block();
+        Product camisa = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(),
+                ProductType.GOOD, CREATED_AT).block();
 
         StepVerifier.create(adapter.existsByBaseUnitOfMeasureId(und.id())).expectNext(true).verifyComplete();
 
-        adapter.delete(camisa.id()).block();
+        adapter.delete(camisa.id(), DELETED_AT).block();
         StepVerifier.create(adapter.existsByBaseUnitOfMeasureId(und.id())).expectNext(false).verifyComplete();
     }
 
     @Test
-    void updateChangesNameDescriptionAndCategory() {
-        Product created = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD).block();
+    void updateChangesNameDescriptionAndCategoryKeepingCreatedAt() {
+        Product created = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(),
+                ProductType.GOOD, CREATED_AT).block();
         Product changed = new Product(created.id(), "CAM-001", "Camisa blanca", "Algodón", hogar.id(), und.id(),
-                ProductType.GOOD);
+                ProductType.GOOD, null, UPDATED_AT);
+        Product expected = new Product(created.id(), "CAM-001", "Camisa blanca", "Algodón", hogar.id(), und.id(),
+                ProductType.GOOD, CREATED_AT, UPDATED_AT);
 
         StepVerifier.create(adapter.update(changed))
-                .expectNext(changed)
+                .expectNext(expected)
                 .verifyComplete();
 
         StepVerifier.create(adapter.findById(created.id()))
-                .expectNext(changed)
+                .expectNext(expected)
                 .verifyComplete();
     }
 
     @Test
     void updateRejectsMissingCategory() {
-        Product created = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD).block();
+        Product created = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(),
+                ProductType.GOOD, CREATED_AT).block();
         UUID categoryId = UUID.randomUUID();
 
         StepVerifier.create(adapter.update(new Product(created.id(), "CAM-001", "Camisa", null, categoryId,
-                        und.id(), ProductType.GOOD)))
+                        und.id(), ProductType.GOOD, null, UPDATED_AT)))
                 .expectError(CategoryNotFoundException.class)
                 .verify();
     }
 
     @Test
     void updateFailsForInactiveProduct() {
-        Product created = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD).block();
-        adapter.delete(created.id()).block();
+        Product created = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(),
+                ProductType.GOOD, CREATED_AT).block();
+        adapter.delete(created.id(), DELETED_AT).block();
 
         StepVerifier.create(adapter.update(created))
                 .expectErrorSatisfies(error -> assertThat(error)
@@ -244,16 +270,21 @@ class ProductAdapterTest {
     }
 
     @Test
-    void deleteDeactivatesProductWithoutRemovingRow() {
-        Product created = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(), ProductType.GOOD).block();
+    void deleteDeactivatesProductWithoutRemovingRowAndStampsUpdatedAt() {
+        Product created = adapter.create("CAM-001", "Camisa", null, ropa.id(), und.id(),
+                ProductType.GOOD, CREATED_AT).block();
 
-        StepVerifier.create(adapter.delete(created.id()))
+        StepVerifier.create(adapter.delete(created.id(), DELETED_AT))
                 .verifyComplete();
 
         StepVerifier.create(adapter.findById(created.id()))
                 .verifyComplete();
         StepVerifier.create(repository.findById(created.id()))
-                .assertNext(entity -> assertThat(entity.active()).isFalse())
+                .assertNext(entity -> {
+                    assertThat(entity.active()).isFalse();
+                    assertThat(entity.createdAt()).isEqualTo(CREATED_AT);
+                    assertThat(entity.updatedAt()).isEqualTo(DELETED_AT);
+                })
                 .verifyComplete();
     }
 
@@ -261,7 +292,7 @@ class ProductAdapterTest {
     void deleteFailsForMissingProduct() {
         UUID id = UUID.randomUUID();
 
-        StepVerifier.create(adapter.delete(id))
+        StepVerifier.create(adapter.delete(id, DELETED_AT))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(ProductNotFoundException.class)
                         .hasMessage("Product not found: " + id))

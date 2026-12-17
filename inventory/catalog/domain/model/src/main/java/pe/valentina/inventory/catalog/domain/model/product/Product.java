@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.domain.model.product;
 
+import java.time.Instant;
 import java.util.UUID;
 
 public record Product(
@@ -9,6 +10,8 @@ public record Product(
         String description,
         UUID categoryId,
         UUID baseUnitOfMeasureId,
-        ProductType type
+        ProductType type,
+        Instant createdAt,
+        Instant updatedAt
 ) {
 }

@@ -59,7 +59,8 @@ public class CategoryHandler {
     public Mono<ServerResponse> update(ServerRequest request) {
         return idOf(request)
                 .flatMap(id -> withValidBody(request, body -> useCase
-                        .update(new Category(id, body.getName(), body.getDescription(), body.getParentCategoryId()))
+                        .update(new Category(id, body.getName(), body.getDescription(), body.getParentCategoryId(),
+                                null, null))
                         .flatMap(updated -> Responses.success(HttpStatus.OK, toResponse(updated)))));
     }
 
@@ -100,6 +101,8 @@ public class CategoryHandler {
                 .name(category.name())
                 .description(category.description())
                 .parentCategoryId(category.parentCategoryId())
+                .createdAt(category.createdAt())
+                .updatedAt(category.updatedAt())
                 .build();
     }
 }

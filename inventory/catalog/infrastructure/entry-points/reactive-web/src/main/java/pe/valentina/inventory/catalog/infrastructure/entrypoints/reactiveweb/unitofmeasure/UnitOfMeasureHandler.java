@@ -56,7 +56,7 @@ public class UnitOfMeasureHandler {
     public Mono<ServerResponse> update(ServerRequest request) {
         return idOf(request)
                 .flatMap(id -> withValidBody(request, body -> useCase
-                        .update(new UnitOfMeasure(id, body.getCode(), body.getName()))
+                        .update(new UnitOfMeasure(id, body.getCode(), body.getName(), null, null))
                         .flatMap(updated -> Responses.success(HttpStatus.OK, toResponse(updated)))));
     }
 
@@ -96,6 +96,8 @@ public class UnitOfMeasureHandler {
                 .id(unitOfMeasure.id())
                 .code(unitOfMeasure.code())
                 .name(unitOfMeasure.name())
+                .createdAt(unitOfMeasure.createdAt())
+                .updatedAt(unitOfMeasure.updatedAt())
                 .build();
     }
 }

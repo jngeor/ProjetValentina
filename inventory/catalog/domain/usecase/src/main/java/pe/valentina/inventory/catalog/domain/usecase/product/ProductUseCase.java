@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.domain.usecase.product;
 
+import java.time.Clock;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -21,6 +22,7 @@ import reactor.core.publisher.Mono;
 /**
  * Product operations plus the rules of ADR 0017: the category and the base unit of measure must exist,
  * and sku, base unit of measure and type cannot change after creation.
+ * The use case stamps createdAt/updatedAt with the server clock (ADR 0018).
  */
 @RequiredArgsConstructor
 public class ProductUseCase {
@@ -28,13 +30,14 @@ public class ProductUseCase {
     private final ProductRepository repository;
     private final CategoryRepository categoryRepository;
     private final UnitOfMeasureRepository unitOfMeasureRepository;
+    private final Clock clock;
 
     public Mono<Product> create(String sku, String name, String description, UUID categoryId,
                                 UUID baseUnitOfMeasureId, ProductType type) {
         return requireCategory(categoryId)
                 .then(requireUnitOfMeasure(baseUnitOfMeasureId))
                 .then(Mono.defer(() -> repository.create(sku, name, description, categoryId, baseUnitOfMeasureId,
-                        type)));
+                        type, clock.instant())));
     }
 
     public Mono<Product> findById(UUID id) {
@@ -68,12 +71,15 @@ public class ProductUseCase {
                         return Mono.error(new ProductTypeChangeNotAllowedException(product.id()));
                     }
                     return requireCategory(product.categoryId())
-                            .then(Mono.defer(() -> repository.update(product)));
+                            .then(Mono.defer(() -> repository.update(new Product(product.id(), product.sku(),
+                                    product.name(), product.description(), product.categoryId(),
+                                    product.baseUnitOfMeasureId(), product.type(), product.createdAt(),
+                                    clock.instant()))));
                 });
     }
 
     public Mono<Void> delete(UUID id) {
-        return repository.delete(id);
+        return repository.delete(id, clock.instant());
     }
 
     private Mono<Void> requireCategory(UUID categoryId) {

@@ -2,6 +2,7 @@ package pe.valentina.inventory.catalog.infrastructure.drivenadapters.r2dbcpostgr
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +24,10 @@ import reactor.test.StepVerifier;
 @Testcontainers
 class CategoryAdapterTest {
 
+    private static final Instant CREATED_AT = Instant.parse("2026-12-01T10:00:00.123456Z");
+    private static final Instant UPDATED_AT = Instant.parse("2026-12-10T08:15:00.654321Z");
+    private static final Instant DELETED_AT = Instant.parse("2026-12-17T15:30:00Z");
+
     @Container
     @ServiceConnection
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine");
@@ -42,27 +47,33 @@ class CategoryAdapterTest {
     }
 
     @Test
-    void createGeneratesIdAndPersistsAsActive() {
-        StepVerifier.create(adapter.create("Ropa", "Prendas de vestir", null))
+    void createGeneratesIdAndPersistsAsActiveWithAuditDates() {
+        StepVerifier.create(adapter.create("Ropa", "Prendas de vestir", null, CREATED_AT))
                 .assertNext(created -> {
                     assertThat(created.id()).isNotNull();
                     assertThat(created.id().version()).isEqualTo(4);
                     assertThat(created.name()).isEqualTo("Ropa");
                     assertThat(created.description()).isEqualTo("Prendas de vestir");
                     assertThat(created.parentCategoryId()).isNull();
+                    assertThat(created.createdAt()).isEqualTo(CREATED_AT);
+                    assertThat(created.updatedAt()).isEqualTo(CREATED_AT);
                 })
                 .verifyComplete();
 
         StepVerifier.create(repository.findAll())
-                .assertNext(entity -> assertThat(entity.active()).isTrue())
+                .assertNext(entity -> {
+                    assertThat(entity.active()).isTrue();
+                    assertThat(entity.createdAt()).isEqualTo(CREATED_AT);
+                    assertThat(entity.updatedAt()).isEqualTo(CREATED_AT);
+                })
                 .verifyComplete();
     }
 
     @Test
     void createPersistsParentAndOptionalDescription() {
-        Category parent = adapter.create("Ropa", null, null).block();
+        Category parent = adapter.create("Ropa", null, null, CREATED_AT).block();
 
-        StepVerifier.create(adapter.create("Camisas", null, parent.id()))
+        StepVerifier.create(adapter.create("Camisas", null, parent.id(), CREATED_AT))
                 .assertNext(created -> {
                     assertThat(created.description()).isNull();
                     assertThat(created.parentCategoryId()).isEqualTo(parent.id());
@@ -72,9 +83,9 @@ class CategoryAdapterTest {
 
     @Test
     void createRejectsDuplicateRootNameIgnoringCase() {
-        adapter.create("Ropa", null, null).block();
+        adapter.create("Ropa", null, null, CREATED_AT).block();
 
-        StepVerifier.create(adapter.create("ROPA", null, null))
+        StepVerifier.create(adapter.create("ROPA", null, null, CREATED_AT))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(DuplicateCategoryNameException.class)
                         .hasMessage("Category name already exists under the same parent: ROPA"))
@@ -83,31 +94,31 @@ class CategoryAdapterTest {
 
     @Test
     void createRejectsDuplicateNameUnderSameParent() {
-        Category parent = adapter.create("Ropa", null, null).block();
-        adapter.create("Accesorios", null, parent.id()).block();
+        Category parent = adapter.create("Ropa", null, null, CREATED_AT).block();
+        adapter.create("Accesorios", null, parent.id(), CREATED_AT).block();
 
-        StepVerifier.create(adapter.create("accesorios", null, parent.id()))
+        StepVerifier.create(adapter.create("accesorios", null, parent.id(), CREATED_AT))
                 .expectError(DuplicateCategoryNameException.class)
                 .verify();
     }
 
     @Test
     void createAllowsSameNameUnderDifferentParents() {
-        Category ropa = adapter.create("Ropa", null, null).block();
-        Category electronica = adapter.create("Electrónica", null, null).block();
-        adapter.create("Accesorios", null, ropa.id()).block();
+        Category ropa = adapter.create("Ropa", null, null, CREATED_AT).block();
+        Category electronica = adapter.create("Electrónica", null, null, CREATED_AT).block();
+        adapter.create("Accesorios", null, ropa.id(), CREATED_AT).block();
 
-        StepVerifier.create(adapter.create("Accesorios", null, electronica.id()))
+        StepVerifier.create(adapter.create("Accesorios", null, electronica.id(), CREATED_AT))
                 .assertNext(created -> assertThat(created.parentCategoryId()).isEqualTo(electronica.id()))
                 .verifyComplete();
     }
 
     @Test
     void createAllowsNameOfDeactivatedCategory() {
-        Category deactivated = adapter.create("Ropa", null, null).block();
-        adapter.delete(deactivated.id()).block();
+        Category deactivated = adapter.create("Ropa", null, null, CREATED_AT).block();
+        adapter.delete(deactivated.id(), DELETED_AT).block();
 
-        StepVerifier.create(adapter.create("Ropa", null, null))
+        StepVerifier.create(adapter.create("Ropa", null, null, CREATED_AT))
                 .assertNext(created -> assertThat(created.id()).isNotEqualTo(deactivated.id()))
                 .verifyComplete();
     }
@@ -116,7 +127,7 @@ class CategoryAdapterTest {
     void createRejectsMissingParent() {
         UUID parentId = UUID.randomUUID();
 
-        StepVerifier.create(adapter.create("Camisas", null, parentId))
+        StepVerifier.create(adapter.create("Camisas", null, parentId, CREATED_AT))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(ParentCategoryNotFoundException.class)
                         .hasMessage("Parent category not found: " + parentId))
@@ -125,7 +136,7 @@ class CategoryAdapterTest {
 
     @Test
     void findByIdReturnsActiveCategory() {
-        Category created = adapter.create("Ropa", "Prendas", null).block();
+        Category created = adapter.create("Ropa", "Prendas", null, CREATED_AT).block();
 
         StepVerifier.create(adapter.findById(created.id()))
                 .expectNext(created)
@@ -140,9 +151,9 @@ class CategoryAdapterTest {
 
     @Test
     void findAllReturnsOnlyActiveCategories() {
-        Category ropa = adapter.create("Ropa", null, null).block();
-        Category hogar = adapter.create("Hogar", null, null).block();
-        adapter.delete(hogar.id()).block();
+        Category ropa = adapter.create("Ropa", null, null, CREATED_AT).block();
+        Category hogar = adapter.create("Hogar", null, null, CREATED_AT).block();
+        adapter.delete(hogar.id(), DELETED_AT).block();
 
         StepVerifier.create(adapter.findAll())
                 .expectNext(ropa)
@@ -151,11 +162,11 @@ class CategoryAdapterTest {
 
     @Test
     void findChildrenReturnsOnlyActiveDirectChildren() {
-        Category ropa = adapter.create("Ropa", null, null).block();
-        Category camisas = adapter.create("Camisas", null, ropa.id()).block();
-        Category pantalones = adapter.create("Pantalones", null, ropa.id()).block();
-        adapter.create("Manga corta", null, camisas.id()).block();
-        adapter.delete(pantalones.id()).block();
+        Category ropa = adapter.create("Ropa", null, null, CREATED_AT).block();
+        Category camisas = adapter.create("Camisas", null, ropa.id(), CREATED_AT).block();
+        Category pantalones = adapter.create("Pantalones", null, ropa.id(), CREATED_AT).block();
+        adapter.create("Manga corta", null, camisas.id(), CREATED_AT).block();
+        adapter.delete(pantalones.id(), DELETED_AT).block();
 
         StepVerifier.create(adapter.findChildren(ropa.id()))
                 .expectNext(camisas)
@@ -163,26 +174,28 @@ class CategoryAdapterTest {
     }
 
     @Test
-    void updateChangesNameDescriptionAndParent() {
-        Category ropa = adapter.create("Ropa", null, null).block();
-        Category created = adapter.create("Camisa", null, null).block();
-        Category changed = new Category(created.id(), "Camisas", "Todas las camisas", ropa.id());
+    void updateChangesNameDescriptionAndParentKeepingCreatedAt() {
+        Category ropa = adapter.create("Ropa", null, null, CREATED_AT).block();
+        Category created = adapter.create("Camisa", null, null, CREATED_AT).block();
+        Category changed = new Category(created.id(), "Camisas", "Todas las camisas", ropa.id(), null, UPDATED_AT);
+        Category expected = new Category(created.id(), "Camisas", "Todas las camisas", ropa.id(), CREATED_AT,
+                UPDATED_AT);
 
         StepVerifier.create(adapter.update(changed))
-                .expectNext(changed)
+                .expectNext(expected)
                 .verifyComplete();
 
         StepVerifier.create(adapter.findById(created.id()))
-                .expectNext(changed)
+                .expectNext(expected)
                 .verifyComplete();
     }
 
     @Test
     void updateRejectsDuplicateNameUnderSameParent() {
-        adapter.create("Ropa", null, null).block();
-        Category hogar = adapter.create("Hogar", null, null).block();
+        adapter.create("Ropa", null, null, CREATED_AT).block();
+        Category hogar = adapter.create("Hogar", null, null, CREATED_AT).block();
 
-        StepVerifier.create(adapter.update(new Category(hogar.id(), "ropa", null, null)))
+        StepVerifier.create(adapter.update(new Category(hogar.id(), "ropa", null, null, null, UPDATED_AT)))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(DuplicateCategoryNameException.class)
                         .hasMessage("Category name already exists under the same parent: ropa"))
@@ -191,20 +204,20 @@ class CategoryAdapterTest {
 
     @Test
     void updateRejectsMissingParent() {
-        Category created = adapter.create("Ropa", null, null).block();
+        Category created = adapter.create("Ropa", null, null, CREATED_AT).block();
         UUID parentId = UUID.randomUUID();
 
-        StepVerifier.create(adapter.update(new Category(created.id(), "Ropa", null, parentId)))
+        StepVerifier.create(adapter.update(new Category(created.id(), "Ropa", null, parentId, null, UPDATED_AT)))
                 .expectError(ParentCategoryNotFoundException.class)
                 .verify();
     }
 
     @Test
     void updateFailsForInactiveCategory() {
-        Category created = adapter.create("Ropa", null, null).block();
-        adapter.delete(created.id()).block();
+        Category created = adapter.create("Ropa", null, null, CREATED_AT).block();
+        adapter.delete(created.id(), DELETED_AT).block();
 
-        StepVerifier.create(adapter.update(new Category(created.id(), "Ropa", null, null)))
+        StepVerifier.create(adapter.update(new Category(created.id(), "Ropa", null, null, null, UPDATED_AT)))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(CategoryNotFoundException.class)
                         .hasMessage("Category not found: " + created.id()))
@@ -212,16 +225,20 @@ class CategoryAdapterTest {
     }
 
     @Test
-    void deleteDeactivatesCategoryWithoutRemovingRow() {
-        Category created = adapter.create("Ropa", null, null).block();
+    void deleteDeactivatesCategoryWithoutRemovingRowAndStampsUpdatedAt() {
+        Category created = adapter.create("Ropa", null, null, CREATED_AT).block();
 
-        StepVerifier.create(adapter.delete(created.id()))
+        StepVerifier.create(adapter.delete(created.id(), DELETED_AT))
                 .verifyComplete();
 
         StepVerifier.create(adapter.findById(created.id()))
                 .verifyComplete();
         StepVerifier.create(repository.findById(created.id()))
-                .assertNext(entity -> assertThat(entity.active()).isFalse())
+                .assertNext(entity -> {
+                    assertThat(entity.active()).isFalse();
+                    assertThat(entity.createdAt()).isEqualTo(CREATED_AT);
+                    assertThat(entity.updatedAt()).isEqualTo(DELETED_AT);
+                })
                 .verifyComplete();
     }
 
@@ -229,7 +246,7 @@ class CategoryAdapterTest {
     void deleteFailsForMissingCategory() {
         UUID id = UUID.randomUUID();
 
-        StepVerifier.create(adapter.delete(id))
+        StepVerifier.create(adapter.delete(id, DELETED_AT))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(CategoryNotFoundException.class)
                         .hasMessage("Category not found: " + id))

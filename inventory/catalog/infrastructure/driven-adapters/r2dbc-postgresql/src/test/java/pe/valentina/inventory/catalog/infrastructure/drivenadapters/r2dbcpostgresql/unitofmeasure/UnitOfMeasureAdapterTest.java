@@ -2,6 +2,7 @@ package pe.valentina.inventory.catalog.infrastructure.drivenadapters.r2dbcpostgr
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,10 @@ import reactor.test.StepVerifier;
 @Testcontainers
 class UnitOfMeasureAdapterTest {
 
+    private static final Instant CREATED_AT = Instant.parse("2026-12-01T10:00:00.123456Z");
+    private static final Instant UPDATED_AT = Instant.parse("2026-12-10T08:15:00.654321Z");
+    private static final Instant DELETED_AT = Instant.parse("2026-12-17T15:30:00Z");
+
     @Container
     @ServiceConnection
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine");
@@ -37,36 +42,42 @@ class UnitOfMeasureAdapterTest {
     }
 
     @Test
-    void createGeneratesIdAndPersistsAsActive() {
-        StepVerifier.create(adapter.create("KG", "Kilogramo"))
+    void createGeneratesIdAndPersistsAsActiveWithAuditDates() {
+        StepVerifier.create(adapter.create("KG", "Kilogramo", CREATED_AT))
                 .assertNext(created -> {
                     assertThat(created.id()).isNotNull();
                     assertThat(created.id().version()).isEqualTo(4);
                     assertThat(created.code()).isEqualTo("KG");
                     assertThat(created.name()).isEqualTo("Kilogramo");
+                    assertThat(created.createdAt()).isEqualTo(CREATED_AT);
+                    assertThat(created.updatedAt()).isEqualTo(CREATED_AT);
                 })
                 .verifyComplete();
 
         StepVerifier.create(repository.findAll())
-                .assertNext(entity -> assertThat(entity.active()).isTrue())
+                .assertNext(entity -> {
+                    assertThat(entity.active()).isTrue();
+                    assertThat(entity.createdAt()).isEqualTo(CREATED_AT);
+                    assertThat(entity.updatedAt()).isEqualTo(CREATED_AT);
+                })
                 .verifyComplete();
     }
 
     @Test
     void createAllowsCodeOfDeactivatedUnit() {
-        UnitOfMeasure deactivated = adapter.create("KG", "Kilogramo").block();
-        adapter.delete(deactivated.id()).block();
+        UnitOfMeasure deactivated = adapter.create("KG", "Kilogramo", CREATED_AT).block();
+        adapter.delete(deactivated.id(), DELETED_AT).block();
 
-        StepVerifier.create(adapter.create("KG", "Kilogramo"))
+        StepVerifier.create(adapter.create("KG", "Kilogramo", CREATED_AT))
                 .assertNext(created -> assertThat(created.id()).isNotEqualTo(deactivated.id()))
                 .verifyComplete();
     }
 
     @Test
     void createRejectsDuplicateActiveCode() {
-        adapter.create("KG", "Kilogramo").block();
+        adapter.create("KG", "Kilogramo", CREATED_AT).block();
 
-        StepVerifier.create(adapter.create("KG", "Otro"))
+        StepVerifier.create(adapter.create("KG", "Otro", CREATED_AT))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(DuplicateUnitOfMeasureCodeException.class)
                         .hasMessage("Unit of measure code already exists: KG"))
@@ -75,7 +86,7 @@ class UnitOfMeasureAdapterTest {
 
     @Test
     void findByIdReturnsActiveUnit() {
-        UnitOfMeasure created = adapter.create("UND", "Unidad").block();
+        UnitOfMeasure created = adapter.create("UND", "Unidad", CREATED_AT).block();
 
         StepVerifier.create(adapter.findById(created.id()))
                 .expectNext(created)
@@ -90,7 +101,7 @@ class UnitOfMeasureAdapterTest {
 
     @Test
     void findByCodeReturnsActiveUnit() {
-        UnitOfMeasure created = adapter.create("BOX", "Caja").block();
+        UnitOfMeasure created = adapter.create("BOX", "Caja", CREATED_AT).block();
 
         StepVerifier.create(adapter.findByCode("BOX"))
                 .expectNext(created)
@@ -99,9 +110,9 @@ class UnitOfMeasureAdapterTest {
 
     @Test
     void findAllReturnsOnlyActiveUnits() {
-        UnitOfMeasure kg = adapter.create("KG", "Kilogramo").block();
-        UnitOfMeasure und = adapter.create("UND", "Unidad").block();
-        adapter.delete(und.id()).block();
+        UnitOfMeasure kg = adapter.create("KG", "Kilogramo", CREATED_AT).block();
+        UnitOfMeasure und = adapter.create("UND", "Unidad", CREATED_AT).block();
+        adapter.delete(und.id(), DELETED_AT).block();
 
         StepVerifier.create(adapter.findAll())
                 .expectNext(kg)
@@ -109,25 +120,25 @@ class UnitOfMeasureAdapterTest {
     }
 
     @Test
-    void updateChangesCodeAndName() {
-        UnitOfMeasure created = adapter.create("KG", "Kilo").block();
-        UnitOfMeasure changed = new UnitOfMeasure(created.id(), "KGM", "Kilogramo");
+    void updateChangesCodeAndNameKeepingCreatedAt() {
+        UnitOfMeasure created = adapter.create("KG", "Kilo", CREATED_AT).block();
+        UnitOfMeasure expected = new UnitOfMeasure(created.id(), "KGM", "Kilogramo", CREATED_AT, UPDATED_AT);
 
-        StepVerifier.create(adapter.update(changed))
-                .expectNext(changed)
+        StepVerifier.create(adapter.update(new UnitOfMeasure(created.id(), "KGM", "Kilogramo", null, UPDATED_AT)))
+                .expectNext(expected)
                 .verifyComplete();
 
         StepVerifier.create(adapter.findById(created.id()))
-                .expectNext(changed)
+                .expectNext(expected)
                 .verifyComplete();
     }
 
     @Test
     void updateRejectsDuplicateActiveCode() {
-        adapter.create("KG", "Kilogramo").block();
-        UnitOfMeasure und = adapter.create("UND", "Unidad").block();
+        adapter.create("KG", "Kilogramo", CREATED_AT).block();
+        UnitOfMeasure und = adapter.create("UND", "Unidad", CREATED_AT).block();
 
-        StepVerifier.create(adapter.update(new UnitOfMeasure(und.id(), "KG", "Unidad")))
+        StepVerifier.create(adapter.update(new UnitOfMeasure(und.id(), "KG", "Unidad", null, UPDATED_AT)))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(DuplicateUnitOfMeasureCodeException.class)
                         .hasMessage("Unit of measure code already exists: KG"))
@@ -136,10 +147,10 @@ class UnitOfMeasureAdapterTest {
 
     @Test
     void updateFailsForInactiveUnit() {
-        UnitOfMeasure created = adapter.create("KG", "Kilogramo").block();
-        adapter.delete(created.id()).block();
+        UnitOfMeasure created = adapter.create("KG", "Kilogramo", CREATED_AT).block();
+        adapter.delete(created.id(), DELETED_AT).block();
 
-        StepVerifier.create(adapter.update(new UnitOfMeasure(created.id(), "KGM", "Kilogramo")))
+        StepVerifier.create(adapter.update(new UnitOfMeasure(created.id(), "KGM", "Kilogramo", null, UPDATED_AT)))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(UnitOfMeasureNotFoundException.class)
                         .hasMessage("Unit of measure not found: " + created.id()))
@@ -147,10 +158,10 @@ class UnitOfMeasureAdapterTest {
     }
 
     @Test
-    void deleteDeactivatesUnitWithoutRemovingRow() {
-        UnitOfMeasure created = adapter.create("KG", "Kilogramo").block();
+    void deleteDeactivatesUnitWithoutRemovingRowAndStampsUpdatedAt() {
+        UnitOfMeasure created = adapter.create("KG", "Kilogramo", CREATED_AT).block();
 
-        StepVerifier.create(adapter.delete(created.id()))
+        StepVerifier.create(adapter.delete(created.id(), DELETED_AT))
                 .verifyComplete();
 
         StepVerifier.create(adapter.findById(created.id()))
@@ -158,7 +169,11 @@ class UnitOfMeasureAdapterTest {
         StepVerifier.create(adapter.findByCode("KG"))
                 .verifyComplete();
         StepVerifier.create(repository.findById(created.id()))
-                .assertNext(entity -> assertThat(entity.active()).isFalse())
+                .assertNext(entity -> {
+                    assertThat(entity.active()).isFalse();
+                    assertThat(entity.createdAt()).isEqualTo(CREATED_AT);
+                    assertThat(entity.updatedAt()).isEqualTo(DELETED_AT);
+                })
                 .verifyComplete();
     }
 
@@ -166,7 +181,7 @@ class UnitOfMeasureAdapterTest {
     void deleteFailsForMissingUnit() {
         UUID id = UUID.randomUUID();
 
-        StepVerifier.create(adapter.delete(id))
+        StepVerifier.create(adapter.delete(id, DELETED_AT))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(UnitOfMeasureNotFoundException.class)
                         .hasMessage("Unit of measure not found: " + id))

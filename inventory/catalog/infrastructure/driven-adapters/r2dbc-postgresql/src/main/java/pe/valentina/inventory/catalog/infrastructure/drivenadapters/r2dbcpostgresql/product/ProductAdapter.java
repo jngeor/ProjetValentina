@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.infrastructure.drivenadapters.r2dbcpostgresql.product;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import lombok.extern.slf4j.Slf4j;
@@ -34,9 +35,9 @@ public class ProductAdapter implements ProductRepository {
 
     @Override
     public Mono<Product> create(String sku, String name, String description, UUID categoryId,
-                                UUID baseUnitOfMeasureId, ProductType type) {
+                                UUID baseUnitOfMeasureId, ProductType type, Instant createdAt) {
         return template.insert(new ProductEntity(UUID.randomUUID(), sku, name, description, categoryId,
-                        baseUnitOfMeasureId, type, true))
+                        baseUnitOfMeasureId, type, true, createdAt, createdAt))
                 .onErrorMap(DataIntegrityViolationException.class,
                         error -> translate(error, sku, categoryId, baseUnitOfMeasureId))
                 .map(ProductAdapter::toDomain)
@@ -89,7 +90,7 @@ public class ProductAdapter implements ProductRepository {
         return repository.findByIdAndActiveTrue(product.id())
                 .flatMap(current -> repository.save(new ProductEntity(current.id(), product.sku(), product.name(),
                         product.description(), product.categoryId(), product.baseUnitOfMeasureId(), product.type(),
-                        true)))
+                        true, current.createdAt(), product.updatedAt())))
                 .onErrorMap(DataIntegrityViolationException.class,
                         error -> translate(error, product.sku(), product.categoryId(), product.baseUnitOfMeasureId()))
                 .map(ProductAdapter::toDomain)
@@ -101,8 +102,8 @@ public class ProductAdapter implements ProductRepository {
     }
 
     @Override
-    public Mono<Void> delete(UUID id) {
-        return repository.deactivate(id)
+    public Mono<Void> delete(UUID id, Instant deletedAt) {
+        return repository.deactivate(id, deletedAt)
                 .flatMap(deactivated -> {
                     if (deactivated > 0) {
                         log.info("Product deleted: id={}", id);
@@ -127,6 +128,6 @@ public class ProductAdapter implements ProductRepository {
 
     private static Product toDomain(ProductEntity entity) {
         return new Product(entity.id(), entity.sku(), entity.name(), entity.description(), entity.categoryId(),
-                entity.baseUnitOfMeasureId(), entity.type());
+                entity.baseUnitOfMeasureId(), entity.type(), entity.createdAt(), entity.updatedAt());
     }
 }

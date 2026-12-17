@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.infrastructure.drivenadapters.r2dbcpostgresql.unitofmeasure;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.data.r2dbc.repository.Modifying;
@@ -17,6 +18,6 @@ interface UnitOfMeasureEntityRepository extends ReactiveCrudRepository<UnitOfMea
     Flux<UnitOfMeasureEntity> findAllByActiveTrue();
 
     @Modifying
-    @Query("UPDATE unit_of_measure SET active = FALSE WHERE id = :id AND active = TRUE")
-    Mono<Integer> deactivate(UUID id);
+    @Query("UPDATE unit_of_measure SET active = FALSE, updated_at = :updatedAt WHERE id = :id AND active = TRUE")
+    Mono<Integer> deactivate(UUID id, Instant updatedAt);
 }
