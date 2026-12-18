@@ -1,0 +1,16 @@
+meta {
+  name: Productos de la categoria
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/categories/{{childCategoryId}}/products
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}

@@ -1,0 +1,32 @@
+meta {
+  name: Crear producto
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/products
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "sku": "PRD-{{suffix}}",
+    "name": "Camisa {{suffix}}",
+    "description": "Algodón",
+    "categoryId": "{{childCategoryId}}",
+    "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+    "type": "GOOD"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.type: eq "SUCCESS"
+}
+
+script:post-response {
+  bru.setVar("productId", res.body.data.id);
+  bru.setVar("productSku", res.body.data.sku);
+}

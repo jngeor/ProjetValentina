@@ -1,0 +1,27 @@
+meta {
+  name: Error - tipo invalido
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/products
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "sku": "TIPO-{{suffix}}",
+    "name": "Camisa {{suffix}}",
+    "description": "Algodón",
+    "categoryId": "{{childCategoryId}}",
+    "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+    "type": "KIT"
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.type: eq "VALIDATION_ERROR"
+}

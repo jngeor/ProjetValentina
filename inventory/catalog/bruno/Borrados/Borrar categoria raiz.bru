@@ -1,0 +1,16 @@
+meta {
+  name: Borrar categoria raiz
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/categories/{{rootCategoryId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}

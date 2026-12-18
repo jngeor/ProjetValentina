@@ -10,6 +10,12 @@ spring:
     user: ${CATALOG_DB_USERNAME}
     password: ${CATALOG_DB_PASSWORD}
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
 logging:
   structured:
     format:

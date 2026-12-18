@@ -1,0 +1,23 @@
+meta {
+  name: Error - nombre duplicado en el mismo padre
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/categories
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "camisas",
+    "parentCategoryId": "{{rootCategoryId}}"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}

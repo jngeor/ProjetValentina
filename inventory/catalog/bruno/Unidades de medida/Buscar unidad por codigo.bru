@@ -1,0 +1,16 @@
+meta {
+  name: Buscar unidad por codigo
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/units-of-measure/code/{{unitOfMeasureCode}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}

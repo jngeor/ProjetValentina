@@ -1,0 +1,27 @@
+meta {
+  name: Error - categoria inexistente
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/products
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "sku": "NOCAT-{{suffix}}",
+    "name": "Camisa {{suffix}}",
+    "description": "Algodón",
+    "categoryId": "00000000-0000-4000-8000-000000000000",
+    "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+    "type": "GOOD"
+  }
+}
+
+assert {
+  res.status: eq 404
+  res.body.type: eq "NOT_FOUND"
+}

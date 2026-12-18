@@ -1,0 +1,23 @@
+meta {
+  name: Error - codigo duplicado
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/units-of-measure
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "code": "{{unitOfMeasureCode}}",
+    "name": "Otra"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}

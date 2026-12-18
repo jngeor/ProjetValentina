@@ -1,0 +1,27 @@
+meta {
+  name: Error - sku duplicado
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/products
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "sku": "prd-{{suffix}}",
+    "name": "Camisa {{suffix}}",
+    "description": "Algodón",
+    "categoryId": "{{childCategoryId}}",
+    "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+    "type": "GOOD"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}

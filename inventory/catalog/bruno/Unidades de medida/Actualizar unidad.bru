@@ -1,0 +1,23 @@
+meta {
+  name: Actualizar unidad
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/v1/units-of-measure/{{unitOfMeasureId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "code": "{{unitOfMeasureCode}}",
+    "name": "Unidad editada {{suffix}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}
