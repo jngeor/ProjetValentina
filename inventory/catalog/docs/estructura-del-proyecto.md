@@ -34,6 +34,9 @@ inventory/catalog/
 ├── applications/
 │   └── app-service/                         aplicación ejecutable y configuración
 ├── deployment/
+│   ├── Dockerfile                           imagen de la aplicación (ADR 0019)
+│   └── local/                               PostgreSQL local (compose) y variables (.env)
+├── bruno/                                   colección de Bruno para pruebas de usuario
 └── docs/
 ```
 
@@ -261,3 +264,52 @@ java -jar applications/app-service/target/app-service-0.0.1-SNAPSHOT.jar
 
 - Los logs salen en JSON (formato logstash). Para ver los `DEBUG`: `LOGGING_LEVEL_PE_VALENTINA=DEBUG`.
 - El reporte de cobertura de cada módulo queda en `<módulo>/target/site/jacoco/index.html`.
+
+## Probar en local
+
+Detalle en el ADR 0019. Todos los comandos se ejecutan desde `inventory/catalog`.
+
+### 1. Variables y base de datos
+
+```bash
+cp deployment/local/.env.example deployment/local/.env          # solo la primera vez; ajustar si hace falta
+docker compose -f deployment/local/compose.yaml --env-file deployment/local/.env up -d
+```
+
+- PostgreSQL 18 queda en `localhost:5433`, con los datos en el volumen `catalog-postgres-data`.
+- Para detenerlo: `docker compose -f deployment/local/compose.yaml --env-file deployment/local/.env down`.
+  Con `down -v` también se borran los datos.
+
+### 2. Aplicación
+
+Hay dos formas; las dos usan las variables de `deployment/local/.env`:
+
+- **Desde el IDE o Maven**: cargar las variables en la configuración de ejecución de `AppServiceApplication`
+  (en IntelliJ, *Environment variables* acepta pegar el contenido del `.env`), o exportarlas en la terminal y
+  ejecutar el jar:
+
+  ```bash
+  set -a && . deployment/local/.env && set +a
+  ./mvnw -pl applications/app-service -am package -DskipTests
+  java -jar applications/app-service/target/app-service-0.0.1-SNAPSHOT.jar
+  ```
+
+- **En contenedor**, con la misma imagen que irá a Kubernetes:
+
+  ```bash
+  docker build -f deployment/Dockerfile -t valentina/catalog:local .
+  docker run --rm --name catalog-app --env-file deployment/local/.env \
+    -e CATALOG_DB_HOST=host.docker.internal -p 8080:8080 valentina/catalog:local
+  ```
+
+En ambos casos `http://localhost:8080/actuator/health` debe responder `"status":"UP"`.
+
+### 3. Bruno
+
+- Abrir la colección `inventory/catalog/bruno/` en Bruno (*Open Collection*) y elegir el entorno **local**.
+- Correr las carpetas en orden (`Unidades de medida`, `Categorias`, `Productos`, `Borrados`) o la colección
+  completa con el runner: los requests guardan los ids que usan los siguientes.
+- Cada request tiene assertions de `status` y `type`. Se puede correr varias veces: los códigos, nombres y SKUs
+  llevan un sufijo nuevo en cada corrida.
+- Desde la terminal: `npx @usebruno/cli run --env local`, dentro de `bruno/`.
+- Un endpoint o regla nueva agrega sus requests a la colección.
