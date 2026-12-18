@@ -68,7 +68,7 @@ public class ProductHandler {
         return idOf(request)
                 .flatMap(id -> withValidBody(request, body -> useCase
                         .update(new Product(id, body.getSku(), body.getName(), body.getDescription(),
-                                body.getCategoryId(), body.getBaseUnitOfMeasureId(), body.getType()))
+                                body.getCategoryId(), body.getBaseUnitOfMeasureId(), body.getType(), null, null))
                         .flatMap(updated -> Responses.success(HttpStatus.OK, toResponse(updated)))));
     }
 
@@ -112,6 +112,8 @@ public class ProductHandler {
                 .categoryId(product.categoryId())
                 .baseUnitOfMeasureId(product.baseUnitOfMeasureId())
                 .type(product.type())
+                .createdAt(product.createdAt())
+                .updatedAt(product.updatedAt())
                 .build();
     }
 }

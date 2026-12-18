@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.infrastructure.drivenadapters.r2dbcpostgresql.product;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.data.annotation.Id;
@@ -15,6 +16,8 @@ record ProductEntity(
         UUID categoryId,
         UUID baseUnitOfMeasureId,
         ProductType type,
-        boolean active
+        boolean active,
+        Instant createdAt,
+        Instant updatedAt
 ) {
 }

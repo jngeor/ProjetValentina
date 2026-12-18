@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.infrastructure.drivenadapters.r2dbcpostgresql.category;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.data.r2dbc.repository.Modifying;
@@ -17,6 +18,6 @@ interface CategoryEntityRepository extends ReactiveCrudRepository<CategoryEntity
     Flux<CategoryEntity> findAllByParentCategoryIdAndActiveTrue(UUID parentCategoryId);
 
     @Modifying
-    @Query("UPDATE category SET active = FALSE WHERE id = :id AND active = TRUE")
-    Mono<Integer> deactivate(UUID id);
+    @Query("UPDATE category SET active = FALSE, updated_at = :updatedAt WHERE id = :id AND active = TRUE")
+    Mono<Integer> deactivate(UUID id, Instant updatedAt);
 }

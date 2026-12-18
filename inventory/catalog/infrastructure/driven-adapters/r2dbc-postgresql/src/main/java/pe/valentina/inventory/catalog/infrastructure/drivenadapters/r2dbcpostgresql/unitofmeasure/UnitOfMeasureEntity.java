@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.infrastructure.drivenadapters.r2dbcpostgresql.unitofmeasure;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.data.annotation.Id;
@@ -10,6 +11,8 @@ record UnitOfMeasureEntity(
         @Id UUID id,
         String code,
         String name,
-        boolean active
+        boolean active,
+        Instant createdAt,
+        Instant updatedAt
 ) {
 }

@@ -20,6 +20,8 @@ public record Category(UUID id, String name, String description, UUID parentCate
 - Paquete: `pe.valentina.inventory.catalog.domain.model.category`.
 - `id` es un **UUID v4**.
 - **Sin validaciones** en el record.
+- Desde el ADR 0018 el record termina con `Instant createdAt, Instant updatedAt`, y `create` y `delete` del
+  gateway reciben la fecha que asigna el caso de uso.
 - **Sin código** (a diferencia de `UnitOfMeasure`).
 - `parentCategoryId` nulo indica una **categoría raíz**.
 

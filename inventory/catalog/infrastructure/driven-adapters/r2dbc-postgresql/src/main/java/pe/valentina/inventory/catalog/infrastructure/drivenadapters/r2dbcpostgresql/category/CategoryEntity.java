@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.infrastructure.drivenadapters.r2dbcpostgresql.category;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.data.annotation.Id;
@@ -11,6 +12,8 @@ record CategoryEntity(
         String name,
         String description,
         UUID parentCategoryId,
-        boolean active
+        boolean active,
+        Instant createdAt,
+        Instant updatedAt
 ) {
 }

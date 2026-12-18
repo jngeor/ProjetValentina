@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
+import java.time.Instant;
 import java.util.UUID;
 
 import jakarta.validation.Validation;
@@ -32,8 +33,12 @@ import reactor.core.publisher.Mono;
 class CategoryRouterTest {
 
     private static final String BASE = "/api/v1/categories";
-    private static final Category ROPA = new Category(UUID.randomUUID(), "Ropa", "Prendas de vestir", null);
-    private static final Category CAMISAS = new Category(UUID.randomUUID(), "Camisas", null, ROPA.id());
+    private static final Instant CREATED_AT = Instant.parse("2026-12-01T10:00:00Z");
+    private static final Instant UPDATED_AT = Instant.parse("2026-12-17T15:30:00.123456Z");
+    private static final Category ROPA =
+            new Category(UUID.randomUUID(), "Ropa", "Prendas de vestir", null, CREATED_AT, CREATED_AT);
+    private static final Category CAMISAS =
+            new Category(UUID.randomUUID(), "Camisas", null, ROPA.id(), CREATED_AT, CREATED_AT);
 
     private CategoryUseCase useCase;
     private WebTestClient client;
@@ -62,7 +67,9 @@ class CategoryRouterTest {
                 .jsonPath("$.data.id").isEqualTo(CAMISAS.id().toString())
                 .jsonPath("$.data.name").isEqualTo("Camisas")
                 .jsonPath("$.data.description").isEmpty()
-                .jsonPath("$.data.parentCategoryId").isEqualTo(ROPA.id().toString());
+                .jsonPath("$.data.parentCategoryId").isEqualTo(ROPA.id().toString())
+                .jsonPath("$.data.createdAt").isEqualTo("2026-12-01T10:00:00Z")
+                .jsonPath("$.data.updatedAt").isEqualTo("2026-12-01T10:00:00Z");
     }
 
     @Test
@@ -212,8 +219,8 @@ class CategoryRouterTest {
 
     @Test
     void updateReturnsUpdatedCategory() {
-        Category changed = new Category(CAMISAS.id(), "Camisas", "Todas", null);
-        when(useCase.update(changed)).thenReturn(Mono.just(changed));
+        when(useCase.update(new Category(CAMISAS.id(), "Camisas", "Todas", null, null, null)))
+                .thenReturn(Mono.just(new Category(CAMISAS.id(), "Camisas", "Todas", null, CREATED_AT, UPDATED_AT)));
 
         client.put().uri(BASE + "/{id}", CAMISAS.id()).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("name", "Camisas", "description", "Todas"))
@@ -221,7 +228,9 @@ class CategoryRouterTest {
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.data.description").isEqualTo("Todas")
-                .jsonPath("$.data.parentCategoryId").isEmpty();
+                .jsonPath("$.data.parentCategoryId").isEmpty()
+                .jsonPath("$.data.createdAt").isEqualTo("2026-12-01T10:00:00Z")
+                .jsonPath("$.data.updatedAt").isEqualTo("2026-12-17T15:30:00.123456Z");
     }
 
     @Test

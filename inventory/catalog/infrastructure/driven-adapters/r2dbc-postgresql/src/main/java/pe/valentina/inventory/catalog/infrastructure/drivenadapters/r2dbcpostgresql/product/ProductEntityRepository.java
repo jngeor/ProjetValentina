@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.infrastructure.drivenadapters.r2dbcpostgresql.product;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.data.r2dbc.repository.Modifying;
@@ -24,6 +25,6 @@ interface ProductEntityRepository extends ReactiveCrudRepository<ProductEntity, 
     Mono<Boolean> existsByBaseUnitOfMeasureIdAndActiveTrue(UUID baseUnitOfMeasureId);
 
     @Modifying
-    @Query("UPDATE product SET active = FALSE WHERE id = :id AND active = TRUE")
-    Mono<Integer> deactivate(UUID id);
+    @Query("UPDATE product SET active = FALSE, updated_at = :updatedAt WHERE id = :id AND active = TRUE")
+    Mono<Integer> deactivate(UUID id, Instant updatedAt);
 }

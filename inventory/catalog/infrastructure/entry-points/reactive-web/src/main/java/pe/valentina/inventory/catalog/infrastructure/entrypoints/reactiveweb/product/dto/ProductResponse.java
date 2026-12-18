@@ -1,5 +1,6 @@
 package pe.valentina.inventory.catalog.infrastructure.entrypoints.reactiveweb.product.dto;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import lombok.AllArgsConstructor;
@@ -21,4 +22,6 @@ public class ProductResponse {
     private UUID categoryId;
     private UUID baseUnitOfMeasureId;
     private ProductType type;
+    private Instant createdAt;
+    private Instant updatedAt;
 }

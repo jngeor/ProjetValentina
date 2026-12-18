@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
+import java.time.Instant;
 import java.util.UUID;
 
 import jakarta.validation.Validation;
@@ -28,7 +29,10 @@ import reactor.core.publisher.Mono;
 class UnitOfMeasureRouterTest {
 
     private static final String BASE = "/api/v1/units-of-measure";
-    private static final UnitOfMeasure KG = new UnitOfMeasure(UUID.randomUUID(), "KG", "Kilogramo");
+    private static final Instant CREATED_AT = Instant.parse("2026-12-01T10:00:00Z");
+    private static final Instant UPDATED_AT = Instant.parse("2026-12-17T15:30:00.123456Z");
+    private static final UnitOfMeasure KG =
+            new UnitOfMeasure(UUID.randomUUID(), "KG", "Kilogramo", CREATED_AT, CREATED_AT);
 
     private UnitOfMeasureUseCase useCase;
     private WebTestClient client;
@@ -56,7 +60,9 @@ class UnitOfMeasureRouterTest {
                 .jsonPath("$.type").isEqualTo("SUCCESS")
                 .jsonPath("$.data.id").isEqualTo(KG.id().toString())
                 .jsonPath("$.data.code").isEqualTo("KG")
-                .jsonPath("$.data.name").isEqualTo("Kilogramo");
+                .jsonPath("$.data.name").isEqualTo("Kilogramo")
+                .jsonPath("$.data.createdAt").isEqualTo("2026-12-01T10:00:00Z")
+                .jsonPath("$.data.updatedAt").isEqualTo("2026-12-01T10:00:00Z");
     }
 
     @Test
@@ -191,8 +197,8 @@ class UnitOfMeasureRouterTest {
 
     @Test
     void updateReturnsUpdatedUnit() {
-        UnitOfMeasure changed = new UnitOfMeasure(KG.id(), "KGM", "Kilogramo");
-        when(useCase.update(changed)).thenReturn(Mono.just(changed));
+        when(useCase.update(new UnitOfMeasure(KG.id(), "KGM", "Kilogramo", null, null)))
+                .thenReturn(Mono.just(new UnitOfMeasure(KG.id(), "KGM", "Kilogramo", CREATED_AT, UPDATED_AT)));
 
         client.put().uri(BASE + "/{id}", KG.id()).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("code", "KGM", "name", "Kilogramo"))
@@ -200,7 +206,9 @@ class UnitOfMeasureRouterTest {
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.code").isEqualTo(200)
-                .jsonPath("$.data.code").isEqualTo("KGM");
+                .jsonPath("$.data.code").isEqualTo("KGM")
+                .jsonPath("$.data.createdAt").isEqualTo("2026-12-01T10:00:00Z")
+                .jsonPath("$.data.updatedAt").isEqualTo("2026-12-17T15:30:00.123456Z");
     }
 
     @Test
