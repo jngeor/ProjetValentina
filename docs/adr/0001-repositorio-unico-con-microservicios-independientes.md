@@ -2,6 +2,7 @@
 
 - Estado: Aceptada
 - Fecha: 2026-12-06
+- Actualizada por: ADR 0002 (`catalog` pasa a la raíz del repositorio)
 
 ## Contexto
 
@@ -18,7 +19,7 @@ Hay que decidir cómo se organizan en el repositorio.
   - su carpeta `deployment/`,
   - su carpeta `docs/`.
 - `inventory/docs/` queda reservada para documentación futura compartida entre los microservicios del inventario.
-- El workflow de CI `build.yml` apunta solo a `inventory/catalog`. Se extiende cuando llegue un segundo microservicio.
+- El workflow de CI `build.yml` apunta solo a `catalog`. Se extiende cuando llegue un segundo microservicio.
 
 ## Consecuencias
 
