@@ -1,0 +1,7 @@
+# Copy to application-local.yaml (same folder, ignored by git) and set your own values.
+# It is only read when the "local" profile is active: SPRING_PROFILES_ACTIVE=local
+CATALOG_DB_HOST: localhost
+CATALOG_DB_PORT: 5432
+CATALOG_DB_NAME: catalog
+CATALOG_DB_USERNAME: catalog
+CATALOG_DB_PASSWORD: "catalog"

@@ -6,3 +6,4 @@ deployment/
 bruno/
 docs/
 **/.env
+**/application-local.*
