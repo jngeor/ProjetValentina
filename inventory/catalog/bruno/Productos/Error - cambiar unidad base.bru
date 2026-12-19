@@ -1,0 +1,27 @@
+meta {
+  name: Error - cambiar unidad base
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/api/v1/products/{{productId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "sku": "PRD-{{suffix}}",
+    "name": "Camisa {{suffix}}",
+    "description": "Algodón",
+    "categoryId": "{{rootCategoryId}}",
+    "baseUnitOfMeasureId": "00000000-0000-4000-8000-000000000000",
+    "type": "GOOD"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}

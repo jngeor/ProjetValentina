@@ -1,0 +1,27 @@
+meta {
+  name: Error - cambiar sku
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/api/v1/products/{{productId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "sku": "OTRO-{{suffix}}",
+    "name": "Camisa {{suffix}}",
+    "description": "Algodón",
+    "categoryId": "{{rootCategoryId}}",
+    "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+    "type": "GOOD"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}

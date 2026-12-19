@@ -1,0 +1,16 @@
+meta {
+  name: Error - borrar unidad con productos
+  type: http
+  seq: 1
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/units-of-measure/{{unitOfMeasureId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}

@@ -1,0 +1,16 @@
+meta {
+  name: Error - borrar categoria con hijos
+  type: http
+  seq: 2
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/categories/{{rootCategoryId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}

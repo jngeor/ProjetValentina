@@ -1,0 +1,23 @@
+meta {
+  name: Error - ciclo (raiz bajo su hija)
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/api/v1/categories/{{rootCategoryId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Ropa {{suffix}}",
+    "parentCategoryId": "{{childCategoryId}}"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}

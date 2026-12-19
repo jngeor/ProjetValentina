@@ -1,0 +1,27 @@
+meta {
+  name: Actualizar producto (cambia categoria)
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/api/v1/products/{{productId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "sku": "PRD-{{suffix}}",
+    "name": "Camisa blanca {{suffix}}",
+    "description": "Algodón",
+    "categoryId": "{{rootCategoryId}}",
+    "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+    "type": "GOOD"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}

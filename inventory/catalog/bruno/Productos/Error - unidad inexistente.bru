@@ -1,0 +1,27 @@
+meta {
+  name: Error - unidad inexistente
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/v1/products
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "sku": "NOUND-{{suffix}}",
+    "name": "Camisa {{suffix}}",
+    "description": "Algodón",
+    "categoryId": "{{childCategoryId}}",
+    "baseUnitOfMeasureId": "00000000-0000-4000-8000-000000000000",
+    "type": "GOOD"
+  }
+}
+
+assert {
+  res.status: eq 404
+  res.body.type: eq "NOT_FOUND"
+}

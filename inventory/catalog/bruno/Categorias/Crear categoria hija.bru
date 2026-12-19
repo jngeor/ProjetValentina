@@ -1,0 +1,27 @@
+meta {
+  name: Crear categoria hija
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/categories
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Camisas",
+    "parentCategoryId": "{{rootCategoryId}}"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.type: eq "SUCCESS"
+}
+
+script:post-response {
+  bru.setVar("childCategoryId", res.body.data.id);
+}

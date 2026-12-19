@@ -34,6 +34,9 @@ inventory/catalog/
 ├── applications/
 │   └── app-service/                         aplicación ejecutable y configuración
 ├── deployment/
+│   ├── Dockerfile                           imagen de la aplicación (ADR 0019)
+│   └── local/                               alternativa con Docker: PostgreSQL (compose) y variables (.env)
+├── bruno/                                   colección de Bruno para pruebas de usuario
 └── docs/
 ```
 
@@ -261,3 +264,34 @@ java -jar applications/app-service/target/app-service-0.0.1-SNAPSHOT.jar
 
 - Los logs salen en JSON (formato logstash). Para ver los `DEBUG`: `LOGGING_LEVEL_PE_VALENTINA=DEBUG`.
 - El reporte de cobertura de cada módulo queda en `<módulo>/target/site/jacoco/index.html`.
+
+## Probar en local
+
+Los pasos completos, desde crear la base de datos hasta los casos de prueba, están en
+[`pruebas-locales.md`](pruebas-locales.md): PostgreSQL instalado, `application-local.yaml`, la aplicación desde el
+IDE y las llamadas desde Bruno o Postman. El detalle de la decisión está en el ADR 0019.
+
+Un endpoint o regla nueva agrega sus requests a la colección de Bruno y sus casos a `pruebas-locales.md`.
+
+### Alternativa con Docker
+
+Opcional, para no instalar PostgreSQL o para probar la misma imagen que irá a Kubernetes. Los comandos se
+ejecutan desde `inventory/catalog`.
+
+```bash
+# Base de datos: PostgreSQL 18 en localhost:5433, con los datos en el volumen catalog-postgres-data
+cp deployment/local/.env.example deployment/local/.env          # solo la primera vez; ajustar si hace falta
+docker compose -f deployment/local/compose.yaml --env-file deployment/local/.env up -d
+
+# Detenerla (con "down -v" también se borran los datos)
+docker compose -f deployment/local/compose.yaml --env-file deployment/local/.env down
+
+# Aplicación en contenedor
+docker build -f deployment/Dockerfile -t valentina/catalog:local .
+docker run --rm --name catalog-app --env-file deployment/local/.env \
+  -e CATALOG_DB_HOST=host.docker.internal -p 8080:8080 valentina/catalog:local
+```
+
+Para usar esta base desde el IDE, poner el puerto `5433` en `application-local.yaml`.
+
+La colección de Bruno también corre desde la terminal: `npx @usebruno/cli run --env local`, dentro de `bruno/`.

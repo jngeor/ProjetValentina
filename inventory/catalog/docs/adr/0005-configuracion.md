@@ -13,7 +13,8 @@ dónde vive, en qué formato y cómo se manejan los secretos.
 - Solo el módulo ejecutable `applications/app-service` tiene configuración:
   `src/main/resources/application.yaml`.
 - Los módulos librería (dominio, adaptadores) **nunca** incluyen `application.yaml`.
-- Formato **YAML**, con un **único archivo base**. Por ahora no hay perfiles.
+- Formato **YAML**, con un **único archivo base**. El único perfil es `local`,
+  para correr la aplicación en la máquina propia (ADR 0019).
 - Los secretos y los valores que dependen del entorno se leen de **variables de entorno** mediante
   placeholders `${VARIABLE}`; nunca se escriben en el archivo.
 - Las variables de una base de datos se definen **por partes** y con un **prefijo por base de datos**,
@@ -34,4 +35,4 @@ dónde vive, en qué formato y cómo se manejan los secretos.
 - Toda la configuración de la aplicación está en un solo lugar.
 - La aplicación no arranca si faltan las variables de entorno de la base de datos.
 - Los tests de los módulos librería no leen `application.yaml`; obtienen su conexión de otra forma (ver ADR 0006).
-- Cuando haga falta distinguir entornos habrá que decidir si se agregan perfiles.
+- Cuando haga falta distinguir otros entornos habrá que decidir si se agregan más perfiles.

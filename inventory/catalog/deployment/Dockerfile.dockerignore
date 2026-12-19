@@ -1,0 +1,9 @@
+# Only what the Maven build needs is sent to the build context
+**/target/
+.idea/
+*.iml
+deployment/
+bruno/
+docs/
+**/.env
+**/application-local.*

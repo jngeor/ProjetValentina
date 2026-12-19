@@ -1,0 +1,24 @@
+meta {
+  name: Actualizar categoria
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/api/v1/categories/{{childCategoryId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Camisas",
+    "description": "Todas las camisas",
+    "parentCategoryId": "{{rootCategoryId}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}

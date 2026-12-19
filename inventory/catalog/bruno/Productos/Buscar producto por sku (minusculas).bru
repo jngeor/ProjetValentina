@@ -1,0 +1,16 @@
+meta {
+  name: Buscar producto por sku (minusculas)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/products/sku/prd-{{suffix}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}

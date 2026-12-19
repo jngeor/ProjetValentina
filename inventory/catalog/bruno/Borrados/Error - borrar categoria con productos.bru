@@ -1,0 +1,16 @@
+meta {
+  name: Error - borrar categoria con productos
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/categories/{{rootCategoryId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}
