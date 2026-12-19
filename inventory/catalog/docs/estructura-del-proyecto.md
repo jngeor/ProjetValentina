@@ -35,7 +35,7 @@ inventory/catalog/
 │   └── app-service/                         aplicación ejecutable y configuración
 ├── deployment/
 │   ├── Dockerfile                           imagen de la aplicación (ADR 0019)
-│   └── local/                               PostgreSQL local (compose) y variables (.env)
+│   └── local/                               alternativa con Docker: PostgreSQL (compose) y variables (.env)
 ├── bruno/                                   colección de Bruno para pruebas de usuario
 └── docs/
 ```
@@ -267,49 +267,31 @@ java -jar applications/app-service/target/app-service-0.0.1-SNAPSHOT.jar
 
 ## Probar en local
 
-Detalle en el ADR 0019. Todos los comandos se ejecutan desde `inventory/catalog`.
+Los pasos completos, desde crear la base de datos hasta los casos de prueba, están en
+[`pruebas-locales.md`](pruebas-locales.md): PostgreSQL instalado, `application-local.yaml`, la aplicación desde el
+IDE y las llamadas desde Bruno o Postman. El detalle de la decisión está en el ADR 0019.
 
-### 1. Variables y base de datos
+Un endpoint o regla nueva agrega sus requests a la colección de Bruno y sus casos a `pruebas-locales.md`.
+
+### Alternativa con Docker
+
+Opcional, para no instalar PostgreSQL o para probar la misma imagen que irá a Kubernetes. Los comandos se
+ejecutan desde `inventory/catalog`.
 
 ```bash
+# Base de datos: PostgreSQL 18 en localhost:5433, con los datos en el volumen catalog-postgres-data
 cp deployment/local/.env.example deployment/local/.env          # solo la primera vez; ajustar si hace falta
 docker compose -f deployment/local/compose.yaml --env-file deployment/local/.env up -d
+
+# Detenerla (con "down -v" también se borran los datos)
+docker compose -f deployment/local/compose.yaml --env-file deployment/local/.env down
+
+# Aplicación en contenedor
+docker build -f deployment/Dockerfile -t valentina/catalog:local .
+docker run --rm --name catalog-app --env-file deployment/local/.env \
+  -e CATALOG_DB_HOST=host.docker.internal -p 8080:8080 valentina/catalog:local
 ```
 
-- PostgreSQL 18 queda en `localhost:5433`, con los datos en el volumen `catalog-postgres-data`.
-- Para detenerlo: `docker compose -f deployment/local/compose.yaml --env-file deployment/local/.env down`.
-  Con `down -v` también se borran los datos.
+Para usar esta base desde el IDE, poner el puerto `5433` en `application-local.yaml`.
 
-### 2. Aplicación
-
-Hay dos formas; las dos usan las variables de `deployment/local/.env`:
-
-- **Desde el IDE o Maven**: cargar las variables en la configuración de ejecución de `AppServiceApplication`
-  (en IntelliJ, *Environment variables* acepta pegar el contenido del `.env`), o exportarlas en la terminal y
-  ejecutar el jar:
-
-  ```bash
-  set -a && . deployment/local/.env && set +a
-  ./mvnw -pl applications/app-service -am package -DskipTests
-  java -jar applications/app-service/target/app-service-0.0.1-SNAPSHOT.jar
-  ```
-
-- **En contenedor**, con la misma imagen que irá a Kubernetes:
-
-  ```bash
-  docker build -f deployment/Dockerfile -t valentina/catalog:local .
-  docker run --rm --name catalog-app --env-file deployment/local/.env \
-    -e CATALOG_DB_HOST=host.docker.internal -p 8080:8080 valentina/catalog:local
-  ```
-
-En ambos casos `http://localhost:8080/actuator/health` debe responder `"status":"UP"`.
-
-### 3. Bruno
-
-- Abrir la colección `inventory/catalog/bruno/` en Bruno (*Open Collection*) y elegir el entorno **local**.
-- Correr las carpetas en orden (`Unidades de medida`, `Categorias`, `Productos`, `Borrados`) o la colección
-  completa con el runner: los requests guardan los ids que usan los siguientes.
-- Cada request tiene assertions de `status` y `type`. Se puede correr varias veces: los códigos, nombres y SKUs
-  llevan un sufijo nuevo en cada corrida.
-- Desde la terminal: `npx @usebruno/cli run --env local`, dentro de `bruno/`.
-- Un endpoint o regla nueva agrega sus requests a la colección.
+La colección de Bruno también corre desde la terminal: `npx @usebruno/cli run --env local`, dentro de `bruno/`.

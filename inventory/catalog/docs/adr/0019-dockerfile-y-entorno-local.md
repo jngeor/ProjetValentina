@@ -9,7 +9,26 @@ Hasta ahora PostgreSQL solo existía dentro de los tests (Testcontainers, ADR 00
 `catalog` para probar la API a mano. El destino final es Kubernetes, donde la aplicación y la base de datos se
 despliegan por separado.
 
+Además, una persona externa al desarrollo debe poder validar la API: baja el código, instala PostgreSQL, corre la
+aplicación desde su IDE y llama a los endpoints desde Bruno o Postman.
+
 ## Decisión
+
+### Flujo principal de pruebas
+
+`docs/pruebas-locales.md` tiene todo el recorrido, sin Docker:
+
+- PostgreSQL instalado en la máquina, con una base vacía; Flyway crea las tablas.
+- Perfil de Spring **`local`**: `application-local.yaml` (ignorado por git) define las `CATALOG_DB_*` que lee
+  `application.yaml`. Se copia de `application-local.yaml.example` (versionado), en la misma carpeta.
+- El perfil se activa con la variable de entorno `SPRING_PROFILES_ACTIVE=local` en la configuración de ejecución,
+  que funciona en cualquier IDE.
+- Un curl por caso con su resultado esperado, para importarlos en Postman. Cubren lo mismo que la colección de
+  Bruno. No se mantiene una colección de Postman aparte.
+- El Maven Wrapper usa **Maven 3.9.16**: el importador de IntelliJ IDEA 2025.2.4 falla con Maven 3.10.2
+  (`No implementation for ArtifactHandlerManager was bound`).
+
+Docker queda como alternativa opcional.
 
 ### Dockerfile
 
@@ -26,7 +45,8 @@ despliegan por separado.
 - `JAVA_OPTS` con `-XX:MaxRAMPercentage=70`, para que la JVM respete el límite de memoria del contenedor.
 - `HEALTHCHECK` contra `/actuator/health`.
 - El contexto de build es `inventory/catalog`. `Dockerfile.dockerignore` deja fuera `target/`, `docs/`,
-  `bruno/`, `deployment/` y los `.env`.
+  `bruno/`, `deployment/`, los `.env` y `application-local.*`, para que las credenciales locales no queden en la
+  imagen.
 - Antes de compilar se quitan los CR de `mvnw` y de `.mvn/`: un checkout de Windows con `core.autocrlf=true` los
   trae con CRLF, y el shell de Linux no los puede ejecutar.
 
@@ -41,7 +61,7 @@ docker build -f deployment/Dockerfile -t valentina/catalog:local .
 (`management.endpoints.web.exposure.include: health`). El estado incluye la conexión a la base de datos, y
 servirá para las probes de Kubernetes (`liveness`, `readiness`).
 
-### Base de datos local
+### Base de datos con Docker (opcional)
 
 `deployment/local/compose.yaml` levanta **solo** PostgreSQL 18 (`postgres:18-alpine`, la misma versión de los
 tests), separado de la aplicación:
@@ -51,7 +71,7 @@ tests), separado de la aplicación:
   versión 18): los datos se conservan entre reinicios.
 - `healthcheck` con `pg_isready`.
 
-### Variables locales
+### Variables para Docker
 
 `deployment/local/.env.example` (versionado) se copia a `deployment/local/.env` (ignorado por git). Tiene las
 variables `CATALOG_DB_*` que lee `application.yaml` (ADR 0005), y el compose las usa para crear la base, el
@@ -75,7 +95,7 @@ usuario y la contraseña. Para correr la aplicación en un contenedor se sobrees
 ## Consecuencias
 
 - Se puede probar la misma imagen que irá a Kubernetes, o correr la aplicación desde el IDE contra la misma base.
-- La colección es la prueba de usuario de la API y se mantiene junto con el código: un endpoint o regla nueva
-  debe agregar sus requests.
+- La colección y los casos de `pruebas-locales.md` son la prueba de usuario de la API y se mantienen junto con el
+  código: un endpoint o regla nueva debe agregar sus requests y sus casos en los dos lugares.
 - `app-service` tiene una dependencia más (Actuator), sin código propio.
 - Los manifiestos de Kubernetes y la construcción de la imagen en CI quedan para cuando se decidan.
