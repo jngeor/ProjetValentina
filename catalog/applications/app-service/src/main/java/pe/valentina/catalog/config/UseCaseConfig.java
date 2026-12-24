@@ -5,9 +5,11 @@ import java.time.Duration;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import pe.valentina.catalog.domain.model.brand.gateways.BrandRepository;
 import pe.valentina.catalog.domain.model.category.gateways.CategoryRepository;
 import pe.valentina.catalog.domain.model.product.gateways.ProductRepository;
 import pe.valentina.catalog.domain.model.unitofmeasure.gateways.UnitOfMeasureRepository;
+import pe.valentina.catalog.domain.usecase.brand.BrandUseCase;
 import pe.valentina.catalog.domain.usecase.category.CategoryUseCase;
 import pe.valentina.catalog.domain.usecase.product.ProductUseCase;
 import pe.valentina.catalog.domain.usecase.unitofmeasure.UnitOfMeasureUseCase;
@@ -38,7 +40,15 @@ public class UseCaseConfig {
 
     @Bean
     public ProductUseCase productUseCase(ProductRepository productRepository, CategoryRepository categoryRepository,
-                                         UnitOfMeasureRepository unitOfMeasureRepository, Clock clock) {
-        return new ProductUseCase(productRepository, categoryRepository, unitOfMeasureRepository, clock);
+                                         UnitOfMeasureRepository unitOfMeasureRepository,
+                                         BrandRepository brandRepository, Clock clock) {
+        return new ProductUseCase(productRepository, categoryRepository, unitOfMeasureRepository, brandRepository,
+                clock);
+    }
+
+    @Bean
+    public BrandUseCase brandUseCase(BrandRepository brandRepository, ProductRepository productRepository,
+                                     Clock clock) {
+        return new BrandUseCase(brandRepository, productRepository, clock);
     }
 }

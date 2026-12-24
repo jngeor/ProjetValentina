@@ -1,0 +1,16 @@
+meta {
+  name: Error - marca inexistente
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/brands/00000000-0000-4000-8000-000000000000
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+  res.body.type: eq "NOT_FOUND"
+}

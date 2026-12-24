@@ -1,0 +1,16 @@
+meta {
+  name: Listar marcas
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/brands
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}

@@ -1,0 +1,27 @@
+meta {
+  name: Error - marca inexistente
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/api/v1/products
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "sku": "NOB-{{suffix}}",
+    "name": "Pantalon {{suffix}}",
+    "categoryId": "{{childCategoryId}}",
+    "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+    "brandId": "00000000-0000-4000-8000-000000000000",
+    "type": "GOOD"
+  }
+}
+
+assert {
+  res.status: eq 404
+  res.body.type: eq "NOT_FOUND"
+}

@@ -1,0 +1,22 @@
+meta {
+  name: Error - cuerpo invalido
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/brands
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": ""
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.type: eq "VALIDATION_ERROR"
+}

@@ -7,9 +7,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.stereotype.Repository;
+import pe.valentina.catalog.domain.model.brand.exceptions.BrandNotFoundException;
 import pe.valentina.catalog.domain.model.category.exceptions.CategoryNotFoundException;
 import pe.valentina.catalog.domain.model.product.Product;
 import pe.valentina.catalog.domain.model.product.ProductType;
+import pe.valentina.catalog.domain.model.product.exceptions.DuplicateProductNameException;
 import pe.valentina.catalog.domain.model.product.exceptions.DuplicateProductSkuException;
 import pe.valentina.catalog.domain.model.product.exceptions.ProductNotFoundException;
 import pe.valentina.catalog.domain.model.product.gateways.ProductRepository;
@@ -21,9 +23,14 @@ import reactor.core.publisher.Mono;
 @Repository
 public class ProductAdapter implements ProductRepository {
 
-    /** Constraint names in V3__create_product.sql; any other violation is the unique sku index. */
+    /**
+     * Constraint names in V3__create_product.sql and V6__add_brand_to_product.sql; any other violation is the
+     * unique sku index.
+     */
     private static final String CATEGORY_FOREIGN_KEY = "product_category_id_fk";
     private static final String BASE_UNIT_FOREIGN_KEY = "product_base_unit_of_measure_id_fk";
+    private static final String BRAND_FOREIGN_KEY = "product_brand_id_fk";
+    private static final String NAME_BRAND_UNIQUE_INDEX = "product_name_brand_active_uk";
 
     private final ProductEntityRepository repository;
     private final R2dbcEntityTemplate template;
@@ -35,41 +42,49 @@ public class ProductAdapter implements ProductRepository {
 
     @Override
     public Mono<Product> create(String sku, String name, String description, UUID categoryId,
-                                UUID baseUnitOfMeasureId, ProductType type, Instant createdAt) {
+                                UUID baseUnitOfMeasureId, UUID brandId, ProductType type, Instant createdAt) {
         return template.insert(new ProductEntity(UUID.randomUUID(), sku, name, description, categoryId,
-                        baseUnitOfMeasureId, type, true, createdAt, createdAt))
+                        baseUnitOfMeasureId, brandId, type, true, createdAt, createdAt))
                 .onErrorMap(DataIntegrityViolationException.class,
-                        error -> translate(error, sku, categoryId, baseUnitOfMeasureId))
+                        error -> translate(error, sku, name, categoryId, baseUnitOfMeasureId, brandId))
+                .flatMap(inserted -> repository.findRowById(inserted.id()))
                 .map(ProductAdapter::toDomain)
                 .doOnNext(created -> log.info("Product created: id={}, sku={}", created.id(), created.sku()));
     }
 
     @Override
     public Mono<Product> findById(UUID id) {
-        return repository.findByIdAndActiveTrue(id)
+        return repository.findRowById(id)
                 .map(ProductAdapter::toDomain)
                 .doOnSubscribe(subscription -> log.debug("Finding product by id={}", id));
     }
 
     @Override
     public Mono<Product> findBySku(String sku) {
-        return repository.findActiveBySkuIgnoreCase(sku)
+        return repository.findRowBySkuIgnoreCase(sku)
                 .map(ProductAdapter::toDomain)
                 .doOnSubscribe(subscription -> log.debug("Finding product by sku={}", sku));
     }
 
     @Override
     public Flux<Product> findAll() {
-        return repository.findAllByActiveTrue()
+        return repository.findAllRows()
                 .map(ProductAdapter::toDomain)
                 .doOnSubscribe(subscription -> log.debug("Finding all products"));
     }
 
     @Override
     public Flux<Product> findByCategoryId(UUID categoryId) {
-        return repository.findAllByCategoryIdAndActiveTrue(categoryId)
+        return repository.findRowsByCategoryId(categoryId)
                 .map(ProductAdapter::toDomain)
                 .doOnSubscribe(subscription -> log.debug("Finding products of category id={}", categoryId));
+    }
+
+    @Override
+    public Flux<Product> findByBrandId(UUID brandId) {
+        return repository.findRowsByBrandId(brandId)
+                .map(ProductAdapter::toDomain)
+                .doOnSubscribe(subscription -> log.debug("Finding products of brand id={}", brandId));
     }
 
     @Override
@@ -86,13 +101,21 @@ public class ProductAdapter implements ProductRepository {
     }
 
     @Override
+    public Mono<Boolean> existsByBrandId(UUID brandId) {
+        return repository.existsByBrandIdAndActiveTrue(brandId)
+                .doOnSubscribe(subscription -> log.debug("Checking products of brand id={}", brandId));
+    }
+
+    @Override
     public Mono<Product> update(Product product) {
         return repository.findByIdAndActiveTrue(product.id())
                 .flatMap(current -> repository.save(new ProductEntity(current.id(), product.sku(), product.name(),
-                        product.description(), product.categoryId(), product.baseUnitOfMeasureId(), product.type(),
-                        true, current.createdAt(), product.updatedAt())))
+                        product.description(), product.categoryId(), product.baseUnitOfMeasureId(),
+                        product.brandId(), product.type(), true, current.createdAt(), product.updatedAt())))
                 .onErrorMap(DataIntegrityViolationException.class,
-                        error -> translate(error, product.sku(), product.categoryId(), product.baseUnitOfMeasureId()))
+                        error -> translate(error, product.sku(), product.name(), product.categoryId(),
+                                product.baseUnitOfMeasureId(), product.brandId()))
+                .flatMap(saved -> repository.findRowById(saved.id()))
                 .map(ProductAdapter::toDomain)
                 .doOnNext(updated -> log.info("Product updated: id={}, sku={}", updated.id(), updated.sku()))
                 .switchIfEmpty(Mono.defer(() -> {
@@ -114,8 +137,8 @@ public class ProductAdapter implements ProductRepository {
                 });
     }
 
-    private static RuntimeException translate(DataIntegrityViolationException error, String sku, UUID categoryId,
-                                              UUID baseUnitOfMeasureId) {
+    private static RuntimeException translate(DataIntegrityViolationException error, String sku, String name,
+                                              UUID categoryId, UUID baseUnitOfMeasureId, UUID brandId) {
         String message = String.valueOf(error.getMessage());
         if (message.contains(CATEGORY_FOREIGN_KEY)) {
             return new CategoryNotFoundException(categoryId);
@@ -123,11 +146,18 @@ public class ProductAdapter implements ProductRepository {
         if (message.contains(BASE_UNIT_FOREIGN_KEY)) {
             return new UnitOfMeasureNotFoundException(baseUnitOfMeasureId);
         }
+        if (message.contains(BRAND_FOREIGN_KEY)) {
+            return new BrandNotFoundException(brandId);
+        }
+        if (message.contains(NAME_BRAND_UNIQUE_INDEX)) {
+            return new DuplicateProductNameException(name);
+        }
         return new DuplicateProductSkuException(sku);
     }
 
-    private static Product toDomain(ProductEntity entity) {
-        return new Product(entity.id(), entity.sku(), entity.name(), entity.description(), entity.categoryId(),
-                entity.baseUnitOfMeasureId(), entity.type(), entity.createdAt(), entity.updatedAt());
+    private static Product toDomain(ProductRow row) {
+        return new Product(row.id(), row.sku(), row.name(), row.description(), row.categoryId(),
+                row.baseUnitOfMeasureId(), row.brandId(), row.brandName(), row.type(), row.createdAt(),
+                row.updatedAt());
     }
 }

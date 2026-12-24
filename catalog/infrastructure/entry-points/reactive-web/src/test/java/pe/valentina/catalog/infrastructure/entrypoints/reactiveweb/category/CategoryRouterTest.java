@@ -24,6 +24,7 @@ import pe.valentina.catalog.domain.model.category.exceptions.DuplicateCategoryNa
 import pe.valentina.catalog.domain.model.category.exceptions.ParentCategoryNotFoundException;
 import pe.valentina.catalog.domain.usecase.category.CategoryUseCase;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.RouterRest;
+import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.brand.BrandHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.product.ProductHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.response.ErrorHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.unitofmeasure.UnitOfMeasureHandler;
@@ -49,7 +50,8 @@ class CategoryRouterTest {
         CategoryHandler handler = new CategoryHandler(
                 useCase, Validation.buildDefaultValidatorFactory().getValidator());
         client = WebTestClient.bindToRouterFunction(new RouterRest().routerFunction(
-                        mock(UnitOfMeasureHandler.class), handler, mock(ProductHandler.class), new ErrorHandler()))
+                        mock(UnitOfMeasureHandler.class), handler, mock(ProductHandler.class), mock(BrandHandler.class),
+                        new ErrorHandler()))
                 .build();
     }
 

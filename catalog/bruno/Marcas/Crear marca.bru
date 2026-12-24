@@ -1,0 +1,31 @@
+meta {
+  name: Crear marca
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/brands
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Marca {{suffix}}"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.type: eq "SUCCESS"
+}
+
+script:pre-request {
+  bru.setVar("suffix", Date.now().toString().slice(-6));
+}
+
+script:post-response {
+  bru.setVar("brandId", res.body.data.id);
+  bru.setVar("brandName", res.body.data.name);
+}

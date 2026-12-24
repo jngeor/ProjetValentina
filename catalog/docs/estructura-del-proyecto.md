@@ -14,6 +14,7 @@ Todas las entidades llevan los campos de auditoría `createdAt` y `updatedAt`; c
 | `UnitOfMeasure` | CRUD básico (su única regla, no borrar con productos, viene de `Product`)           | 0004 |
 | `Category`      | Relación con un padre (llave foránea a sí misma) y reglas en el caso de uso         | 0016 |
 | `Product`       | Llaves foráneas a otras entidades, campos inmutables, enum y búsqueda sin mayúsculas | 0017 |
+| `Brand`         | Nombre único sin mayúsculas; referencia opcional desde `Product` y lectura con JOIN  | 0020 |
 
 Las decisiones y sus motivos están en los ADRs de [`docs/adr/`](adr/).
 

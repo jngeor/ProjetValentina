@@ -11,7 +11,7 @@ import reactor.core.publisher.Mono;
 public interface ProductRepository {
 
     Mono<Product> create(String sku, String name, String description, UUID categoryId, UUID baseUnitOfMeasureId,
-                         ProductType type, Instant createdAt);
+                         UUID brandId, ProductType type, Instant createdAt);
 
     Mono<Product> findById(UUID id);
 
@@ -21,9 +21,13 @@ public interface ProductRepository {
 
     Flux<Product> findByCategoryId(UUID categoryId);
 
+    Flux<Product> findByBrandId(UUID brandId);
+
     Mono<Boolean> existsByCategoryId(UUID categoryId);
 
     Mono<Boolean> existsByBaseUnitOfMeasureId(UUID baseUnitOfMeasureId);
+
+    Mono<Boolean> existsByBrandId(UUID brandId);
 
     Mono<Product> update(Product product);
 

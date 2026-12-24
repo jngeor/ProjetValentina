@@ -17,6 +17,7 @@ body:json {
     "description": "Algodón",
     "categoryId": "{{childCategoryId}}",
     "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+    "brandId": "{{brandId}}",
     "type": "GOOD"
   }
 }
@@ -29,4 +30,5 @@ assert {
 script:post-response {
   bru.setVar("productId", res.body.data.id);
   bru.setVar("productSku", res.body.data.sku);
+  bru.setVar("productName", res.body.data.name);
 }

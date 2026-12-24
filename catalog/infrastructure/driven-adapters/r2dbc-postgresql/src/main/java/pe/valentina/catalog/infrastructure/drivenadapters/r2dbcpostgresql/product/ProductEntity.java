@@ -15,6 +15,7 @@ record ProductEntity(
         String description,
         UUID categoryId,
         UUID baseUnitOfMeasureId,
+        UUID brandId,
         ProductType type,
         boolean active,
         Instant createdAt,

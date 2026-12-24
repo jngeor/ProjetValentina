@@ -34,6 +34,9 @@ public class ProductRequest {
     @NotNull(message = "must not be null")
     private UUID baseUnitOfMeasureId;
 
+    /** Optional (ADR 0020); on update, leaving it out removes the brand. */
+    private UUID brandId;
+
     @NotNull(message = "must not be null")
     private ProductType type;
 }
