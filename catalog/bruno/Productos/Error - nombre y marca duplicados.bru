@@ -1,0 +1,27 @@
+meta {
+  name: Error - nombre y marca duplicados
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/v1/products
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "sku": "DUP-{{suffix}}",
+    "name": "{{productName}}",
+    "categoryId": "{{childCategoryId}}",
+    "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+    "brandId": "{{brandId}}",
+    "type": "GOOD"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}

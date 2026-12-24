@@ -63,7 +63,7 @@ Para comprobar que arrancó, `http://localhost:8080/actuator/health` debe respon
 1. *Open Collection* y elegir la carpeta `catalog/bruno/`.
 2. Elegir el entorno **local**.
 3. Correr la colección completa con el runner, o las carpetas en orden: `Unidades de medida`, `Categorias`,
-   `Productos` y `Borrados`. Los ids se guardan solos para los requests siguientes.
+   `Marcas`, `Productos` y `Borrados`. Los ids se guardan solos para los requests siguientes.
 
 Cada request comprueba el `status` y el `type` de la respuesta. La colección se puede correr varias veces.
 
@@ -72,9 +72,14 @@ Cada request comprueba el `status` y el `type` de la respuesta. La colección se
 Los casos de la sección 7 se importan uno por uno: *Import* y pegar el curl. También funcionan en una terminal
 bash (en Windows, Git Bash).
 
-Los valores `{{unitOfMeasureId}}`, `{{rootCategoryId}}`, `{{childCategoryId}}` y `{{productId}}` son ids que
-devuelven los casos de creación. En Postman se crean como variables de un entorno con esos mismos nombres; en la
-terminal se reemplazan a mano.
+En Git Bash de Windows, los textos con ñ o tildes (por ejemplo, `Costeño` en los casos de marcas) no se envían
+bien desde la línea de comandos: la API responde `400` con `Failed to read HTTP message`. No es un error de la
+API. En esos casos, usar Postman o Bruno, o guardar el cuerpo en un archivo UTF-8 y enviarlo con
+`--data-binary @archivo.json`.
+
+Los valores `{{unitOfMeasureId}}`, `{{rootCategoryId}}`, `{{childCategoryId}}`, `{{productId}}` y
+`{{brandId}}` son ids que devuelven los casos de creación. En Postman se crean como variables de un entorno con
+esos mismos nombres; en la terminal se reemplazan a mano.
 
 ## 7. Casos de prueba
 
@@ -309,11 +314,94 @@ curl -X POST 'http://localhost:8080/api/v1/categories' \
 }'
 ```
 
+### Marcas
+
+#### MA-01. Crear marca
+
+Esperado: `201` `SUCCESS`. Guardar `data.id` como `brandId`.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/brands' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "name": "Costeño"
+}'
+```
+
+#### MA-02. Listar marcas
+
+Esperado: `200` `SUCCESS`. `data` es una lista que incluye la marca creada.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/brands'
+```
+
+#### MA-03. Buscar marca por id
+
+Esperado: `200` `SUCCESS`.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/brands/{{brandId}}'
+```
+
+#### MA-04. Actualizar marca
+
+Esperado: `200` `SUCCESS`. `data.name` es `Costeño Premium`.
+
+```bash
+curl -X PUT 'http://localhost:8080/api/v1/brands/{{brandId}}' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "name": "Costeño Premium"
+}'
+```
+
+#### MA-05. Error: nombre duplicado (sin importar mayúsculas)
+
+Esperado: `409` `CONFLICT`.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/brands' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "name": "COSTEÑO PREMIUM"
+}'
+```
+
+#### MA-06. Error: cuerpo inválido
+
+Esperado: `400` `VALIDATION_ERROR`.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/brands' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "name": ""
+}'
+```
+
+#### MA-07. Error: marca inexistente
+
+Esperado: `404` `NOT_FOUND`.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/brands/00000000-0000-4000-8000-000000000000'
+```
+
+#### MA-08. Error: id inválido
+
+Esperado: `400` `VALIDATION_ERROR`.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/brands/no-es-uuid'
+```
+
 ### Productos
 
 #### PR-01. Crear producto
 
-Esperado: `201` `SUCCESS`. Guardar `data.id` como `productId`.
+Esperado: `201` `SUCCESS`. Guardar `data.id` como `productId`. `data.displayName` es `Camisa blanca` seguido del
+nombre de la marca (`Camisa blanca Costeño Premium`).
 
 ```bash
 curl -X POST 'http://localhost:8080/api/v1/products' \
@@ -324,6 +412,7 @@ curl -X POST 'http://localhost:8080/api/v1/products' \
   "description": "Camisa manga larga",
   "categoryId": "{{childCategoryId}}",
   "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+  "brandId": "{{brandId}}",
   "type": "GOOD"
 }'
 ```
@@ -362,7 +451,8 @@ curl -X GET 'http://localhost:8080/api/v1/categories/{{childCategoryId}}/product
 
 #### PR-06. Actualizar producto (cambia de categoría)
 
-Esperado: `200` `SUCCESS`. `data.categoryId` es la categoría raíz.
+Esperado: `200` `SUCCESS`. `data.categoryId` es la categoría raíz. Si se omite `brandId`, el producto queda sin
+marca.
 
 ```bash
 curl -X PUT 'http://localhost:8080/api/v1/products/{{productId}}' \
@@ -373,6 +463,7 @@ curl -X PUT 'http://localhost:8080/api/v1/products/{{productId}}' \
   "description": "Camisa manga larga",
   "categoryId": "{{rootCategoryId}}",
   "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+  "brandId": "{{brandId}}",
   "type": "GOOD"
 }'
 ```
@@ -386,7 +477,7 @@ curl -X POST 'http://localhost:8080/api/v1/products' \
   -H 'Content-Type: application/json' \
   -d '{
   "sku": "prd-001",
-  "name": "Camisa blanca",
+  "name": "Otra camisa",
   "description": "Camisa manga larga",
   "categoryId": "{{childCategoryId}}",
   "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
@@ -504,6 +595,56 @@ Esperado: `404` `NOT_FOUND`.
 curl -X GET 'http://localhost:8080/api/v1/categories/00000000-0000-4000-8000-000000000000/products'
 ```
 
+#### PR-15. Productos de la marca
+
+Esperado: `200` `SUCCESS`. `data` incluye el producto creado.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/brands/{{brandId}}/products'
+```
+
+#### PR-16. Error: mismo nombre y misma marca
+
+Esperado: `409` `CONFLICT`. Sin distinguir mayúsculas; el mismo nombre con otra marca sí se acepta.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/products' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "sku": "PRD-002",
+  "name": "CAMISA CELESTE",
+  "categoryId": "{{childCategoryId}}",
+  "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+  "brandId": "{{brandId}}",
+  "type": "GOOD"
+}'
+```
+
+#### PR-17. Error: marca inexistente
+
+Esperado: `404` `NOT_FOUND`.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/products' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "sku": "PRD-003",
+  "name": "Pantalón",
+  "categoryId": "{{childCategoryId}}",
+  "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+  "brandId": "00000000-0000-4000-8000-000000000000",
+  "type": "GOOD"
+}'
+```
+
+#### PR-18. Error: productos de marca inexistente
+
+Esperado: `404` `NOT_FOUND`.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/brands/00000000-0000-4000-8000-000000000000/products'
+```
+
 ### Borrados
 
 #### BO-01. Error: borrar unidad con productos
@@ -538,7 +679,15 @@ Esperado: `409` `CONFLICT`.
 curl -X DELETE 'http://localhost:8080/api/v1/categories/{{rootCategoryId}}'
 ```
 
-#### BO-05. Borrar producto
+#### BO-05. Error: borrar marca con productos
+
+Esperado: `409` `CONFLICT`.
+
+```bash
+curl -X DELETE 'http://localhost:8080/api/v1/brands/{{brandId}}'
+```
+
+#### BO-06. Borrar producto
 
 Esperado: `200` `SUCCESS`.
 
@@ -546,7 +695,7 @@ Esperado: `200` `SUCCESS`.
 curl -X DELETE 'http://localhost:8080/api/v1/products/{{productId}}'
 ```
 
-#### BO-06. Error: buscar producto borrado
+#### BO-07. Error: buscar producto borrado
 
 Esperado: `404` `NOT_FOUND`.
 
@@ -554,7 +703,7 @@ Esperado: `404` `NOT_FOUND`.
 curl -X GET 'http://localhost:8080/api/v1/products/{{productId}}'
 ```
 
-#### BO-07. Borrar categoría raíz
+#### BO-08. Borrar categoría raíz
 
 Esperado: `200` `SUCCESS`.
 
@@ -562,7 +711,7 @@ Esperado: `200` `SUCCESS`.
 curl -X DELETE 'http://localhost:8080/api/v1/categories/{{rootCategoryId}}'
 ```
 
-#### BO-08. Borrar unidad
+#### BO-09. Borrar unidad
 
 Esperado: `200` `SUCCESS`.
 
@@ -570,10 +719,26 @@ Esperado: `200` `SUCCESS`.
 curl -X DELETE 'http://localhost:8080/api/v1/units-of-measure/{{unitOfMeasureId}}'
 ```
 
-#### BO-09. Error: borrar unidad ya borrada
+#### BO-10. Error: borrar unidad ya borrada
 
 Esperado: `404` `NOT_FOUND`.
 
 ```bash
 curl -X DELETE 'http://localhost:8080/api/v1/units-of-measure/{{unitOfMeasureId}}'
+```
+
+#### BO-11. Borrar marca
+
+Esperado: `200` `SUCCESS`.
+
+```bash
+curl -X DELETE 'http://localhost:8080/api/v1/brands/{{brandId}}'
+```
+
+#### BO-12. Error: borrar marca ya borrada
+
+Esperado: `404` `NOT_FOUND`.
+
+```bash
+curl -X DELETE 'http://localhost:8080/api/v1/brands/{{brandId}}'
 ```

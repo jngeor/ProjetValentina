@@ -24,6 +24,8 @@ public record Product(UUID id, String sku, String name, String description, UUID
 - Paquete: `pe.valentina.catalog.domain.model.product`.
 - `id` es un **UUID v4**.
 - **Sin validaciones** en el record.
+- Desde el ADR 0020 el record tiene `UUID brandId` y `String brandName` (marca opcional) después de
+  `baseUnitOfMeasureId`, y la respuesta trae `displayName`.
 - Desde el ADR 0018 el record termina con `Instant createdAt, Instant updatedAt`, y `create` y `delete` del
   gateway reciben la fecha que asigna el caso de uso.
 - `ProductType` es un enum del dominio con `GOOD` (bien) y `SERVICE` (servicio). Agregar un valor (por ejemplo,

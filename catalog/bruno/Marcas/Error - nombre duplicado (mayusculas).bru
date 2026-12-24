@@ -1,0 +1,26 @@
+meta {
+  name: Error - nombre duplicado (mayusculas)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/brands
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "{{brandNameUpper}}"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}
+
+script:pre-request {
+  bru.setVar("brandNameUpper", bru.getVar("brandName").toUpperCase());
+}

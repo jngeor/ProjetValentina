@@ -1,0 +1,16 @@
+meta {
+  name: Borrar marca
+  type: http
+  seq: 11
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/brands/{{brandId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}

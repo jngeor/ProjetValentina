@@ -1,0 +1,26 @@
+meta {
+  name: Actualizar marca
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/brands/{{brandId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Marca editada {{suffix}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}
+
+script:post-response {
+  bru.setVar("brandName", res.body.data.name);
+}

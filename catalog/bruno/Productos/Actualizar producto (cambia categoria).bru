@@ -17,6 +17,7 @@ body:json {
     "description": "Algodón",
     "categoryId": "{{rootCategoryId}}",
     "baseUnitOfMeasureId": "{{unitOfMeasureId}}",
+    "brandId": "{{brandId}}",
     "type": "GOOD"
   }
 }
@@ -24,4 +25,8 @@ body:json {
 assert {
   res.status: eq 200
   res.body.type: eq "SUCCESS"
+}
+
+script:post-response {
+  bru.setVar("productName", res.body.data.name);
 }
