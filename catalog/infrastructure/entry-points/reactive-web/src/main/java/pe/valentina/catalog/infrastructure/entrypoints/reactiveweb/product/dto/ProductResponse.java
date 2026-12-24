@@ -18,9 +18,11 @@ public class ProductResponse {
     private UUID id;
     private String sku;
     private String name;
+    private String displayName;
     private String description;
     private UUID categoryId;
     private UUID baseUnitOfMeasureId;
+    private UUID brandId;
     private ProductType type;
     private Instant createdAt;
     private Instant updatedAt;

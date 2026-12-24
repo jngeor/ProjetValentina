@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.reactive.function.server.RouterFunction;
 import org.springframework.web.reactive.function.server.ServerResponse;
+import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.brand.BrandHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.category.CategoryHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.product.ProductHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.response.ErrorHandler;
@@ -17,11 +18,13 @@ public class RouterRest {
     private static final String UNITS_OF_MEASURE = "/api/v1/units-of-measure";
     private static final String CATEGORIES = "/api/v1/categories";
     private static final String PRODUCTS = "/api/v1/products";
+    private static final String BRANDS = "/api/v1/brands";
 
     @Bean
     public RouterFunction<ServerResponse> routerFunction(UnitOfMeasureHandler unitOfMeasureHandler,
                                                          CategoryHandler categoryHandler,
                                                          ProductHandler productHandler,
+                                                         BrandHandler brandHandler,
                                                          ErrorHandler errorHandler) {
         return route()
                 .POST(UNITS_OF_MEASURE, unitOfMeasureHandler::create)
@@ -43,6 +46,12 @@ public class RouterRest {
                 .GET(PRODUCTS + "/{id}", productHandler::findById)
                 .PUT(PRODUCTS + "/{id}", productHandler::update)
                 .DELETE(PRODUCTS + "/{id}", productHandler::delete)
+                .POST(BRANDS, brandHandler::create)
+                .GET(BRANDS, brandHandler::findAll)
+                .GET(BRANDS + "/{id}/products", productHandler::findByBrand)
+                .GET(BRANDS + "/{id}", brandHandler::findById)
+                .PUT(BRANDS + "/{id}", brandHandler::update)
+                .DELETE(BRANDS + "/{id}", brandHandler::delete)
                 .onError(Throwable.class, errorHandler::handle)
                 .build();
     }

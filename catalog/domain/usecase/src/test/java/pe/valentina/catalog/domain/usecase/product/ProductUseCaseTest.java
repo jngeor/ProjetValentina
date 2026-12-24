@@ -17,6 +17,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import pe.valentina.catalog.domain.model.brand.Brand;
+import pe.valentina.catalog.domain.model.brand.exceptions.BrandNotFoundException;
+import pe.valentina.catalog.domain.model.brand.gateways.BrandRepository;
 import pe.valentina.catalog.domain.model.category.Category;
 import pe.valentina.catalog.domain.model.category.exceptions.CategoryNotFoundException;
 import pe.valentina.catalog.domain.model.category.gateways.CategoryRepository;
@@ -44,8 +47,9 @@ class ProductUseCaseTest {
             new Category(UUID.randomUUID(), "Hogar", null, null, CREATED_AT, CREATED_AT);
     private static final UnitOfMeasure UND =
             new UnitOfMeasure(UUID.randomUUID(), "UND", "Unidad", CREATED_AT, CREATED_AT);
+    private static final Brand COSTENO = new Brand(UUID.randomUUID(), "Costeño", CREATED_AT, CREATED_AT);
     private static final Product CAMISA = new Product(UUID.randomUUID(), "CAM-001", "Camisa", null, ROPA.id(),
-            UND.id(), ProductType.GOOD, CREATED_AT, CREATED_AT);
+            UND.id(), null, null, ProductType.GOOD, CREATED_AT, CREATED_AT);
 
     @Mock
     private ProductRepository repository;
@@ -56,11 +60,14 @@ class ProductUseCaseTest {
     @Mock
     private UnitOfMeasureRepository unitOfMeasureRepository;
 
+    @Mock
+    private BrandRepository brandRepository;
+
     private ProductUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new ProductUseCase(repository, categoryRepository, unitOfMeasureRepository,
+        useCase = new ProductUseCase(repository, categoryRepository, unitOfMeasureRepository, brandRepository,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -68,10 +75,10 @@ class ProductUseCaseTest {
     void createValidatesCategoryAndUnitThenDelegatesWithServerTime() {
         when(categoryRepository.findById(ROPA.id())).thenReturn(Mono.just(ROPA));
         when(unitOfMeasureRepository.findById(UND.id())).thenReturn(Mono.just(UND));
-        when(repository.create("CAM-001", "Camisa", null, ROPA.id(), UND.id(), ProductType.GOOD, NOW))
+        when(repository.create("CAM-001", "Camisa", null, ROPA.id(), UND.id(), null, ProductType.GOOD, NOW))
                 .thenReturn(Mono.just(CAMISA));
 
-        StepVerifier.create(useCase.create("CAM-001", "Camisa", null, ROPA.id(), UND.id(), ProductType.GOOD))
+        StepVerifier.create(useCase.create("CAM-001", "Camisa", null, ROPA.id(), UND.id(), null, ProductType.GOOD))
                 .expectNext(CAMISA)
                 .verifyComplete();
     }
@@ -82,12 +89,12 @@ class ProductUseCaseTest {
         when(categoryRepository.findById(categoryId)).thenReturn(Mono.empty());
         when(unitOfMeasureRepository.findById(UND.id())).thenReturn(Mono.just(UND));
 
-        StepVerifier.create(useCase.create("CAM-001", "Camisa", null, categoryId, UND.id(), ProductType.GOOD))
+        StepVerifier.create(useCase.create("CAM-001", "Camisa", null, categoryId, UND.id(), null, ProductType.GOOD))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(CategoryNotFoundException.class)
                         .hasMessage("Category not found: " + categoryId))
                 .verify();
-        verify(repository, never()).create(anyString(), any(), any(), any(), any(), any(), any());
+        verify(repository, never()).create(anyString(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -96,12 +103,44 @@ class ProductUseCaseTest {
         when(categoryRepository.findById(ROPA.id())).thenReturn(Mono.just(ROPA));
         when(unitOfMeasureRepository.findById(unitId)).thenReturn(Mono.empty());
 
-        StepVerifier.create(useCase.create("CAM-001", "Camisa", null, ROPA.id(), unitId, ProductType.GOOD))
+        StepVerifier.create(useCase.create("CAM-001", "Camisa", null, ROPA.id(), unitId, null, ProductType.GOOD))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(UnitOfMeasureNotFoundException.class)
                         .hasMessage("Unit of measure not found: " + unitId))
                 .verify();
-        verify(repository, never()).create(anyString(), any(), any(), any(), any(), any(), any());
+        verify(repository, never()).create(anyString(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void createValidatesBrandWhenPresent() {
+        Product arroz = new Product(UUID.randomUUID(), "ARR-001", "Arroz extra 5 kg", null, ROPA.id(), UND.id(),
+                COSTENO.id(), "Costeño", ProductType.GOOD, NOW, NOW);
+        when(categoryRepository.findById(ROPA.id())).thenReturn(Mono.just(ROPA));
+        when(unitOfMeasureRepository.findById(UND.id())).thenReturn(Mono.just(UND));
+        when(brandRepository.findById(COSTENO.id())).thenReturn(Mono.just(COSTENO));
+        when(repository.create("ARR-001", "Arroz extra 5 kg", null, ROPA.id(), UND.id(), COSTENO.id(),
+                ProductType.GOOD, NOW)).thenReturn(Mono.just(arroz));
+
+        StepVerifier.create(useCase.create("ARR-001", "Arroz extra 5 kg", null, ROPA.id(), UND.id(), COSTENO.id(),
+                        ProductType.GOOD))
+                .expectNext(arroz)
+                .verifyComplete();
+    }
+
+    @Test
+    void createRejectsMissingBrand() {
+        UUID brandId = UUID.randomUUID();
+        when(categoryRepository.findById(ROPA.id())).thenReturn(Mono.just(ROPA));
+        when(unitOfMeasureRepository.findById(UND.id())).thenReturn(Mono.just(UND));
+        when(brandRepository.findById(brandId)).thenReturn(Mono.empty());
+
+        StepVerifier.create(useCase.create("CAM-001", "Camisa", null, ROPA.id(), UND.id(), brandId,
+                        ProductType.GOOD))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(BrandNotFoundException.class)
+                        .hasMessage("Brand not found: " + brandId))
+                .verify();
+        verify(repository, never()).create(anyString(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -153,13 +192,66 @@ class ProductUseCaseTest {
     }
 
     @Test
+    void findByBrandIdReturnsProductsOfExistingBrand() {
+        when(brandRepository.findById(COSTENO.id())).thenReturn(Mono.just(COSTENO));
+        when(repository.findByBrandId(COSTENO.id())).thenReturn(Flux.just(CAMISA));
+
+        StepVerifier.create(useCase.findByBrandId(COSTENO.id()))
+                .expectNext(CAMISA)
+                .verifyComplete();
+    }
+
+    @Test
+    void findByBrandIdFailsForMissingBrand() {
+        UUID brandId = UUID.randomUUID();
+        when(brandRepository.findById(brandId)).thenReturn(Mono.empty());
+
+        StepVerifier.create(useCase.findByBrandId(brandId))
+                .expectError(BrandNotFoundException.class)
+                .verify();
+        verify(repository, never()).findByBrandId(any());
+    }
+
+    @Test
+    void updateSetsBrandAndIgnoresIncomingBrandName() {
+        Product changed = new Product(CAMISA.id(), "CAM-001", "Camisa", null, ROPA.id(), UND.id(), COSTENO.id(),
+                "ignored", ProductType.GOOD, null, null);
+        Product stamped = new Product(CAMISA.id(), "CAM-001", "Camisa", null, ROPA.id(), UND.id(), COSTENO.id(),
+                null, ProductType.GOOD, null, NOW);
+        Product updated = new Product(CAMISA.id(), "CAM-001", "Camisa", null, ROPA.id(), UND.id(), COSTENO.id(),
+                "Costeño", ProductType.GOOD, CREATED_AT, NOW);
+        when(repository.findById(CAMISA.id())).thenReturn(Mono.just(CAMISA));
+        when(categoryRepository.findById(ROPA.id())).thenReturn(Mono.just(ROPA));
+        when(brandRepository.findById(COSTENO.id())).thenReturn(Mono.just(COSTENO));
+        when(repository.update(stamped)).thenReturn(Mono.just(updated));
+
+        StepVerifier.create(useCase.update(changed))
+                .expectNext(updated)
+                .verifyComplete();
+    }
+
+    @Test
+    void updateRejectsMissingBrand() {
+        UUID brandId = UUID.randomUUID();
+        when(repository.findById(CAMISA.id())).thenReturn(Mono.just(CAMISA));
+        when(categoryRepository.findById(ROPA.id())).thenReturn(Mono.just(ROPA));
+        when(brandRepository.findById(brandId)).thenReturn(Mono.empty());
+
+        StepVerifier.create(useCase.update(new Product(CAMISA.id(), "CAM-001", "Camisa", null, ROPA.id(),
+                        UND.id(), brandId, null, ProductType.GOOD, null, null)))
+                .expectError(BrandNotFoundException.class)
+                .verify();
+        verify(repository, never()).update(any());
+    }
+
+    @Test
     void updateChangesMutableFieldsAndStampsUpdatedAt() {
         Product changed = new Product(CAMISA.id(), "CAM-001", "Camisa blanca", "Algodón", HOGAR.id(), UND.id(),
-                ProductType.GOOD, null, null);
+                null, null, ProductType.GOOD, null, null);
         Product stamped = new Product(CAMISA.id(), "CAM-001", "Camisa blanca", "Algodón", HOGAR.id(), UND.id(),
-                ProductType.GOOD, null, NOW);
+                null, null, ProductType.GOOD, null, NOW);
         Product updated = new Product(CAMISA.id(), "CAM-001", "Camisa blanca", "Algodón", HOGAR.id(), UND.id(),
-                ProductType.GOOD, CREATED_AT, NOW);
+                null, null, ProductType.GOOD, CREATED_AT, NOW);
         when(repository.findById(CAMISA.id())).thenReturn(Mono.just(CAMISA));
         when(categoryRepository.findById(HOGAR.id())).thenReturn(Mono.just(HOGAR));
         when(repository.update(stamped)).thenReturn(Mono.just(updated));
@@ -185,7 +277,7 @@ class ProductUseCaseTest {
         when(repository.findById(CAMISA.id())).thenReturn(Mono.just(CAMISA));
 
         StepVerifier.create(useCase.update(new Product(CAMISA.id(), "CAM-002", "Camisa", null, ROPA.id(),
-                        UND.id(), ProductType.GOOD, null, null)))
+                        UND.id(), null, null, ProductType.GOOD, null, null)))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(ProductSkuChangeNotAllowedException.class)
                         .hasMessage("Product sku cannot be changed: " + CAMISA.id()))
@@ -198,7 +290,7 @@ class ProductUseCaseTest {
         when(repository.findById(CAMISA.id())).thenReturn(Mono.just(CAMISA));
 
         StepVerifier.create(useCase.update(new Product(CAMISA.id(), "CAM-001", "Camisa", null, ROPA.id(),
-                        UUID.randomUUID(), ProductType.GOOD, null, null)))
+                        UUID.randomUUID(), null, null, ProductType.GOOD, null, null)))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(ProductBaseUnitChangeNotAllowedException.class)
                         .hasMessage("Product base unit of measure cannot be changed: " + CAMISA.id()))
@@ -211,7 +303,7 @@ class ProductUseCaseTest {
         when(repository.findById(CAMISA.id())).thenReturn(Mono.just(CAMISA));
 
         StepVerifier.create(useCase.update(new Product(CAMISA.id(), "CAM-001", "Camisa", null, ROPA.id(),
-                        UND.id(), ProductType.SERVICE, null, null)))
+                        UND.id(), null, null, ProductType.SERVICE, null, null)))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(ProductTypeChangeNotAllowedException.class)
                         .hasMessage("Product type cannot be changed: " + CAMISA.id()))
@@ -226,7 +318,7 @@ class ProductUseCaseTest {
         when(categoryRepository.findById(categoryId)).thenReturn(Mono.empty());
 
         StepVerifier.create(useCase.update(new Product(CAMISA.id(), "CAM-001", "Camisa", null, categoryId,
-                        UND.id(), ProductType.GOOD, null, null)))
+                        UND.id(), null, null, ProductType.GOOD, null, null)))
                 .expectError(CategoryNotFoundException.class)
                 .verify();
         verify(repository, never()).update(any());

@@ -15,15 +15,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import pe.valentina.catalog.domain.model.brand.exceptions.BrandNotFoundException;
 import pe.valentina.catalog.domain.model.category.exceptions.CategoryNotFoundException;
 import pe.valentina.catalog.domain.model.product.Product;
 import pe.valentina.catalog.domain.model.product.ProductType;
+import pe.valentina.catalog.domain.model.product.exceptions.DuplicateProductNameException;
 import pe.valentina.catalog.domain.model.product.exceptions.DuplicateProductSkuException;
 import pe.valentina.catalog.domain.model.product.exceptions.ProductNotFoundException;
 import pe.valentina.catalog.domain.model.product.exceptions.ProductSkuChangeNotAllowedException;
 import pe.valentina.catalog.domain.model.unitofmeasure.exceptions.UnitOfMeasureNotFoundException;
 import pe.valentina.catalog.domain.usecase.product.ProductUseCase;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.RouterRest;
+import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.brand.BrandHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.category.CategoryHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.response.ErrorHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.unitofmeasure.UnitOfMeasureHandler;
@@ -35,10 +38,11 @@ class ProductRouterTest {
     private static final String BASE = "/api/v1/products";
     private static final UUID CATEGORY_ID = UUID.randomUUID();
     private static final UUID UNIT_ID = UUID.randomUUID();
+    private static final UUID BRAND_ID = UUID.randomUUID();
     private static final Instant CREATED_AT = Instant.parse("2026-12-01T10:00:00Z");
     private static final Instant UPDATED_AT = Instant.parse("2026-12-17T15:30:00.123456Z");
     private static final Product CAMISA = new Product(UUID.randomUUID(), "CAM-001", "Camisa", "Algodón",
-            CATEGORY_ID, UNIT_ID, ProductType.GOOD, CREATED_AT, CREATED_AT);
+            CATEGORY_ID, UNIT_ID, null, null, ProductType.GOOD, CREATED_AT, CREATED_AT);
 
     private ProductUseCase useCase;
     private WebTestClient client;
@@ -48,7 +52,8 @@ class ProductRouterTest {
         useCase = mock(ProductUseCase.class);
         ProductHandler handler = new ProductHandler(useCase, Validation.buildDefaultValidatorFactory().getValidator());
         client = WebTestClient.bindToRouterFunction(new RouterRest().routerFunction(
-                        mock(UnitOfMeasureHandler.class), mock(CategoryHandler.class), handler, new ErrorHandler()))
+                        mock(UnitOfMeasureHandler.class), mock(CategoryHandler.class), handler,
+                        mock(BrandHandler.class), new ErrorHandler()))
                 .build();
     }
 
@@ -65,7 +70,7 @@ class ProductRouterTest {
 
     @Test
     void createReturnsCreatedProduct() {
-        when(useCase.create("CAM-001", "Camisa", "Algodón", CATEGORY_ID, UNIT_ID, ProductType.GOOD))
+        when(useCase.create("CAM-001", "Camisa", "Algodón", CATEGORY_ID, UNIT_ID, null, ProductType.GOOD))
                 .thenReturn(Mono.just(CAMISA));
 
         client.post().uri(BASE).contentType(MediaType.APPLICATION_JSON)
@@ -78,12 +83,62 @@ class ProductRouterTest {
                 .jsonPath("$.data.id").isEqualTo(CAMISA.id().toString())
                 .jsonPath("$.data.sku").isEqualTo("CAM-001")
                 .jsonPath("$.data.name").isEqualTo("Camisa")
+                .jsonPath("$.data.displayName").isEqualTo("Camisa")
+                .jsonPath("$.data.brandId").isEmpty()
                 .jsonPath("$.data.description").isEqualTo("Algodón")
                 .jsonPath("$.data.categoryId").isEqualTo(CATEGORY_ID.toString())
                 .jsonPath("$.data.baseUnitOfMeasureId").isEqualTo(UNIT_ID.toString())
                 .jsonPath("$.data.createdAt").isEqualTo("2026-12-01T10:00:00Z")
                 .jsonPath("$.data.updatedAt").isEqualTo("2026-12-01T10:00:00Z")
                 .jsonPath("$.data.type").isEqualTo("GOOD");
+    }
+
+    @Test
+    void createWithBrandReturnsDisplayNameWithBrand() {
+        Map<String, Object> body = body("ARR-001");
+        body.put("name", "Arroz extra 5 kg");
+        body.put("brandId", BRAND_ID);
+        when(useCase.create("ARR-001", "Arroz extra 5 kg", "Algodón", CATEGORY_ID, UNIT_ID, BRAND_ID,
+                ProductType.GOOD))
+                .thenReturn(Mono.just(new Product(UUID.randomUUID(), "ARR-001", "Arroz extra 5 kg", null,
+                        CATEGORY_ID, UNIT_ID, BRAND_ID, "Costeño", ProductType.GOOD, CREATED_AT, CREATED_AT)));
+
+        client.post().uri(BASE).contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody()
+                .jsonPath("$.data.name").isEqualTo("Arroz extra 5 kg")
+                .jsonPath("$.data.displayName").isEqualTo("Arroz extra 5 kg Costeño")
+                .jsonPath("$.data.brandId").isEqualTo(BRAND_ID.toString());
+    }
+
+    @Test
+    void createReturnsNotFoundOnMissingBrand() {
+        when(useCase.create(any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(Mono.error(new BrandNotFoundException(BRAND_ID)));
+
+        client.post().uri(BASE).contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body("CAM-001"))
+                .exchange()
+                .expectStatus().isNotFound()
+                .expectBody()
+                .jsonPath("$.type").isEqualTo("NOT_FOUND")
+                .jsonPath("$.data").isEqualTo("Brand not found: " + BRAND_ID);
+    }
+
+    @Test
+    void createReturnsConflictOnDuplicateNameAndBrand() {
+        when(useCase.create(any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(Mono.error(new DuplicateProductNameException("Camisa")));
+
+        client.post().uri(BASE).contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body("CAM-002"))
+                .exchange()
+                .expectStatus().isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.type").isEqualTo("CONFLICT")
+                .jsonPath("$.data").isEqualTo("Product name already exists for the same brand: Camisa");
     }
 
     @Test
@@ -127,7 +182,7 @@ class ProductRouterTest {
 
     @Test
     void createReturnsNotFoundOnMissingCategory() {
-        when(useCase.create(any(), any(), any(), any(), any(), any()))
+        when(useCase.create(any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(Mono.error(new CategoryNotFoundException(CATEGORY_ID)));
 
         client.post().uri(BASE).contentType(MediaType.APPLICATION_JSON)
@@ -141,7 +196,7 @@ class ProductRouterTest {
 
     @Test
     void createReturnsNotFoundOnMissingUnitOfMeasure() {
-        when(useCase.create(any(), any(), any(), any(), any(), any()))
+        when(useCase.create(any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(Mono.error(new UnitOfMeasureNotFoundException(UNIT_ID)));
 
         client.post().uri(BASE).contentType(MediaType.APPLICATION_JSON)
@@ -154,7 +209,7 @@ class ProductRouterTest {
 
     @Test
     void createReturnsConflictOnDuplicateSku() {
-        when(useCase.create(any(), any(), any(), any(), any(), any()))
+        when(useCase.create(any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(Mono.error(new DuplicateProductSkuException("CAM-001")));
 
         client.post().uri(BASE).contentType(MediaType.APPLICATION_JSON)
@@ -254,11 +309,52 @@ class ProductRouterTest {
     }
 
     @Test
+    void findByBrandReturnsProducts() {
+        when(useCase.findByBrandId(BRAND_ID)).thenReturn(Flux.just(CAMISA));
+
+        client.get().uri("/api/v1/brands/{id}/products", BRAND_ID)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.data.length()").isEqualTo(1)
+                .jsonPath("$.data[0].sku").isEqualTo("CAM-001");
+    }
+
+    @Test
+    void findByBrandReturnsNotFound() {
+        when(useCase.findByBrandId(BRAND_ID)).thenReturn(Flux.error(new BrandNotFoundException(BRAND_ID)));
+
+        client.get().uri("/api/v1/brands/{id}/products", BRAND_ID)
+                .exchange()
+                .expectStatus().isNotFound()
+                .expectBody()
+                .jsonPath("$.data").isEqualTo("Brand not found: " + BRAND_ID);
+    }
+
+    @Test
+    void updateSendsBrandFromBody() {
+        Map<String, Object> body = body("CAM-001");
+        body.put("brandId", BRAND_ID);
+        when(useCase.update(new Product(CAMISA.id(), "CAM-001", "Camisa", "Algodón", CATEGORY_ID, UNIT_ID,
+                BRAND_ID, null, ProductType.GOOD, null, null)))
+                .thenReturn(Mono.just(new Product(CAMISA.id(), "CAM-001", "Camisa", "Algodón", CATEGORY_ID, UNIT_ID,
+                        BRAND_ID, "Costeño", ProductType.GOOD, CREATED_AT, UPDATED_AT)));
+
+        client.put().uri(BASE + "/{id}", CAMISA.id()).contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.data.brandId").isEqualTo(BRAND_ID.toString())
+                .jsonPath("$.data.displayName").isEqualTo("Camisa Costeño");
+    }
+
+    @Test
     void updateReturnsUpdatedProduct() {
         when(useCase.update(new Product(CAMISA.id(), "CAM-001", "Camisa", "Algodón", CATEGORY_ID, UNIT_ID,
-                ProductType.GOOD, null, null)))
+                null, null, ProductType.GOOD, null, null)))
                 .thenReturn(Mono.just(new Product(CAMISA.id(), "CAM-001", "Camisa", "Algodón", CATEGORY_ID, UNIT_ID,
-                        ProductType.GOOD, CREATED_AT, UPDATED_AT)));
+                        null, null, ProductType.GOOD, CREATED_AT, UPDATED_AT)));
 
         client.put().uri(BASE + "/{id}", CAMISA.id()).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(body("CAM-001"))

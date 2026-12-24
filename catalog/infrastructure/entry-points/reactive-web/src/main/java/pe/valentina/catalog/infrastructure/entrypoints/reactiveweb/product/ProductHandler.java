@@ -31,7 +31,7 @@ public class ProductHandler {
     public Mono<ServerResponse> create(ServerRequest request) {
         return withValidBody(request, body -> useCase
                 .create(body.getSku(), body.getName(), body.getDescription(), body.getCategoryId(),
-                        body.getBaseUnitOfMeasureId(), body.getType())
+                        body.getBaseUnitOfMeasureId(), body.getBrandId(), body.getType())
                 .flatMap(created -> Responses.success(HttpStatus.CREATED, toResponse(created))));
     }
 
@@ -64,11 +64,21 @@ public class ProductHandler {
                 .flatMap(products -> Responses.success(HttpStatus.OK, products));
     }
 
+    /** Serves {@code /brands/{id}/products}: the {@code id} path variable is the brand. */
+    public Mono<ServerResponse> findByBrand(ServerRequest request) {
+        return idOf(request)
+                .flatMap(brandId -> useCase.findByBrandId(brandId)
+                        .map(ProductHandler::toResponse)
+                        .collectList())
+                .flatMap(products -> Responses.success(HttpStatus.OK, products));
+    }
+
     public Mono<ServerResponse> update(ServerRequest request) {
         return idOf(request)
                 .flatMap(id -> withValidBody(request, body -> useCase
                         .update(new Product(id, body.getSku(), body.getName(), body.getDescription(),
-                                body.getCategoryId(), body.getBaseUnitOfMeasureId(), body.getType(), null, null))
+                                body.getCategoryId(), body.getBaseUnitOfMeasureId(), body.getBrandId(), null,
+                                body.getType(), null, null))
                         .flatMap(updated -> Responses.success(HttpStatus.OK, toResponse(updated)))));
     }
 
@@ -103,14 +113,21 @@ public class ProductHandler {
         return Mono.defer(() -> Responses.error(HttpStatus.NOT_FOUND, ResponseType.NOT_FOUND, NOT_FOUND));
     }
 
+    /** Name followed by the brand, or the name alone when the product has no brand (ADR 0020). */
+    private static String displayName(Product product) {
+        return product.brandName() == null ? product.name() : product.name() + " " + product.brandName();
+    }
+
     private static ProductResponse toResponse(Product product) {
         return ProductResponse.builder()
                 .id(product.id())
                 .sku(product.sku())
                 .name(product.name())
+                .displayName(displayName(product))
                 .description(product.description())
                 .categoryId(product.categoryId())
                 .baseUnitOfMeasureId(product.baseUnitOfMeasureId())
+                .brandId(product.brandId())
                 .type(product.type())
                 .createdAt(product.createdAt())
                 .updatedAt(product.updatedAt())
