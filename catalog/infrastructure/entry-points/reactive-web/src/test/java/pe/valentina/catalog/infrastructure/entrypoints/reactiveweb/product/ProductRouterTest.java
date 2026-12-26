@@ -26,6 +26,7 @@ import pe.valentina.catalog.domain.model.product.exceptions.ProductSkuChangeNotA
 import pe.valentina.catalog.domain.model.unitofmeasure.exceptions.UnitOfMeasureNotFoundException;
 import pe.valentina.catalog.domain.usecase.product.ProductUseCase;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.RouterRest;
+import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.branch.BranchHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.brand.BrandHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.category.CategoryHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.response.ErrorHandler;
@@ -53,7 +54,7 @@ class ProductRouterTest {
         ProductHandler handler = new ProductHandler(useCase, Validation.buildDefaultValidatorFactory().getValidator());
         client = WebTestClient.bindToRouterFunction(new RouterRest().routerFunction(
                         mock(UnitOfMeasureHandler.class), mock(CategoryHandler.class), handler,
-                        mock(BrandHandler.class), new ErrorHandler()))
+                        mock(BrandHandler.class), mock(BranchHandler.class), new ErrorHandler()))
                 .build();
     }
 
