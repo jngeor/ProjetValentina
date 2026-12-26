@@ -1,0 +1,27 @@
+meta {
+  name: Error - nombre duplicado (mayusculas)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/branches
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "code": "OTRA-{{suffix}}",
+    "name": "{{branchNameUpper}}"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}
+
+script:pre-request {
+  bru.setVar("branchNameUpper", bru.getVar("branchName").toUpperCase());
+}

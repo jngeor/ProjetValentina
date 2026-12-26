@@ -1,0 +1,23 @@
+meta {
+  name: Error - cuerpo invalido
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/branches
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "code": "",
+    "name": ""
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.type: eq "VALIDATION_ERROR"
+}

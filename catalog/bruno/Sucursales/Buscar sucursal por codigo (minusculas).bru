@@ -1,0 +1,20 @@
+meta {
+  name: Buscar sucursal por codigo (minusculas)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/branches/code/{{branchCodeLower}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}
+
+script:pre-request {
+  bru.setVar("branchCodeLower", bru.getVar("branchCode").toLowerCase());
+}

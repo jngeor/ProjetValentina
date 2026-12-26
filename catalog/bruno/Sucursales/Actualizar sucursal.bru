@@ -1,0 +1,28 @@
+meta {
+  name: Actualizar sucursal
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/v1/branches/{{branchId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "code": "{{branchCode}}",
+    "name": "Sucursal editada {{suffix}}",
+    "address": "Av. Arequipa 200, Lima"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}
+
+script:post-response {
+  bru.setVar("branchName", res.body.data.name);
+}

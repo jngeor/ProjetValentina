@@ -63,7 +63,7 @@ Para comprobar que arrancó, `http://localhost:8080/actuator/health` debe respon
 1. *Open Collection* y elegir la carpeta `catalog/bruno/`.
 2. Elegir el entorno **local**.
 3. Correr la colección completa con el runner, o las carpetas en orden: `Unidades de medida`, `Categorias`,
-   `Marcas`, `Productos` y `Borrados`. Los ids se guardan solos para los requests siguientes.
+   `Marcas`, `Productos`, `Sucursales` y `Borrados`. Los ids se guardan solos para los requests siguientes.
 
 Cada request comprueba el `status` y el `type` de la respuesta. La colección se puede correr varias veces.
 
@@ -77,8 +77,8 @@ bien desde la línea de comandos: la API responde `400` con `Failed to read HTTP
 API. En esos casos, usar Postman o Bruno, o guardar el cuerpo en un archivo UTF-8 y enviarlo con
 `--data-binary @archivo.json`.
 
-Los valores `{{unitOfMeasureId}}`, `{{rootCategoryId}}`, `{{childCategoryId}}`, `{{productId}}` y
-`{{brandId}}` son ids que devuelven los casos de creación. En Postman se crean como variables de un entorno con
+Los valores `{{unitOfMeasureId}}`, `{{rootCategoryId}}`, `{{childCategoryId}}`, `{{productId}}`,
+`{{brandId}}` y `{{branchId}}` son ids que devuelven los casos de creación. En Postman se crean como variables de un entorno con
 esos mismos nombres; en la terminal se reemplazan a mano.
 
 ## 7. Casos de prueba
@@ -645,6 +645,129 @@ Esperado: `404` `NOT_FOUND`.
 curl -X GET 'http://localhost:8080/api/v1/brands/00000000-0000-4000-8000-000000000000/products'
 ```
 
+### Sucursales
+
+#### SU-01. Crear sucursal
+
+Esperado: `201` `SUCCESS`. Guardar `data.id` como `branchId`.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/branches' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "code": "SUC-001",
+  "name": "Lima Centro",
+  "address": "Jr. Cusco 100, Lima"
+}'
+```
+
+#### SU-02. Listar sucursales
+
+Esperado: `200` `SUCCESS`. `data` es una lista que incluye la sucursal creada.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/branches'
+```
+
+#### SU-03. Buscar sucursal por id
+
+Esperado: `200` `SUCCESS`.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/branches/{{branchId}}'
+```
+
+#### SU-04. Buscar sucursal por código
+
+Esperado: `200` `SUCCESS`. Encuentra `SUC-001` sin distinguir mayúsculas.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/branches/code/suc-001'
+```
+
+#### SU-05. Actualizar sucursal
+
+Esperado: `200` `SUCCESS`. `data.name` es `Lima Norte`. Si se omite `address`, la sucursal queda sin
+dirección.
+
+```bash
+curl -X PUT 'http://localhost:8080/api/v1/branches/{{branchId}}' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "code": "SUC-001",
+  "name": "Lima Norte",
+  "address": "Av. Arequipa 200, Lima"
+}'
+```
+
+#### SU-06. Error: código duplicado (sin importar mayúsculas)
+
+Esperado: `409` `CONFLICT`.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/branches' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "code": "suc-001",
+  "name": "Otra sucursal"
+}'
+```
+
+#### SU-07. Error: nombre duplicado (sin importar mayúsculas)
+
+Esperado: `409` `CONFLICT`.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/branches' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "code": "SUC-002",
+  "name": "LIMA NORTE"
+}'
+```
+
+#### SU-08. Error: cambiar el código
+
+Esperado: `409` `CONFLICT`. El código no se puede cambiar.
+
+```bash
+curl -X PUT 'http://localhost:8080/api/v1/branches/{{branchId}}' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "code": "SUC-002",
+  "name": "Lima Norte"
+}'
+```
+
+#### SU-09. Error: cuerpo inválido
+
+Esperado: `400` `VALIDATION_ERROR`.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/branches' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "code": "",
+  "name": ""
+}'
+```
+
+#### SU-10. Error: sucursal inexistente
+
+Esperado: `404` `NOT_FOUND`.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/branches/00000000-0000-4000-8000-000000000000'
+```
+
+#### SU-11. Error: id inválido
+
+Esperado: `400` `VALIDATION_ERROR`.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/branches/no-es-uuid'
+```
+
 ### Borrados
 
 #### BO-01. Error: borrar unidad con productos
@@ -741,4 +864,20 @@ Esperado: `404` `NOT_FOUND`.
 
 ```bash
 curl -X DELETE 'http://localhost:8080/api/v1/brands/{{brandId}}'
+```
+
+#### BO-13. Borrar sucursal
+
+Esperado: `200` `SUCCESS`.
+
+```bash
+curl -X DELETE 'http://localhost:8080/api/v1/branches/{{branchId}}'
+```
+
+#### BO-14. Error: borrar sucursal ya borrada
+
+Esperado: `404` `NOT_FOUND`.
+
+```bash
+curl -X DELETE 'http://localhost:8080/api/v1/branches/{{branchId}}'
 ```
