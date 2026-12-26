@@ -15,6 +15,7 @@ Todas las entidades llevan los campos de auditoría `createdAt` y `updatedAt`; c
 | `Category`      | Relación con un padre (llave foránea a sí misma) y reglas en el caso de uso         | 0016 |
 | `Product`       | Llaves foráneas a otras entidades, campos inmutables, enum y búsqueda sin mayúsculas | 0017 |
 | `Brand`         | Nombre único sin mayúsculas; referencia opcional desde `Product` y lectura con JOIN  | 0020 |
+| `Branch`        | Código inmutable y dos valores únicos (código y nombre) sin mayúsculas               | 0021 |
 
 Las decisiones y sus motivos están en los ADRs de [`docs/adr/`](adr/).
 

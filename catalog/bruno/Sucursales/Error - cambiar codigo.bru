@@ -1,0 +1,23 @@
+meta {
+  name: Error - cambiar codigo
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/api/v1/branches/{{branchId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "code": "OTRA-{{suffix}}",
+    "name": "{{branchName}}"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}

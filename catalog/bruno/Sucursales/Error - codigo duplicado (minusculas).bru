@@ -1,0 +1,23 @@
+meta {
+  name: Error - codigo duplicado (minusculas)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/branches
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "code": "{{branchCodeLower}}",
+    "name": "Otra sucursal {{suffix}}"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}

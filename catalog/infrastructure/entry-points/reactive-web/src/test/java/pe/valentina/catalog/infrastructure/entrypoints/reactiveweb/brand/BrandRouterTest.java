@@ -20,6 +20,7 @@ import pe.valentina.catalog.domain.model.brand.exceptions.BrandNotFoundException
 import pe.valentina.catalog.domain.model.brand.exceptions.DuplicateBrandNameException;
 import pe.valentina.catalog.domain.usecase.brand.BrandUseCase;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.RouterRest;
+import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.branch.BranchHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.category.CategoryHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.product.ProductHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.response.ErrorHandler;
@@ -43,7 +44,7 @@ class BrandRouterTest {
         BrandHandler handler = new BrandHandler(useCase, Validation.buildDefaultValidatorFactory().getValidator());
         client = WebTestClient.bindToRouterFunction(new RouterRest().routerFunction(
                         mock(UnitOfMeasureHandler.class), mock(CategoryHandler.class), mock(ProductHandler.class),
-                        handler, new ErrorHandler()))
+                        handler, mock(BranchHandler.class), new ErrorHandler()))
                 .build();
     }
 

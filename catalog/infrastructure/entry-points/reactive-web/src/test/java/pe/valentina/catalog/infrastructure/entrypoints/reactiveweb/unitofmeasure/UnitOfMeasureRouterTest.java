@@ -20,6 +20,7 @@ import pe.valentina.catalog.domain.model.unitofmeasure.exceptions.UnitOfMeasureH
 import pe.valentina.catalog.domain.model.unitofmeasure.exceptions.UnitOfMeasureNotFoundException;
 import pe.valentina.catalog.domain.usecase.unitofmeasure.UnitOfMeasureUseCase;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.RouterRest;
+import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.branch.BranchHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.brand.BrandHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.category.CategoryHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.product.ProductHandler;
@@ -45,7 +46,7 @@ class UnitOfMeasureRouterTest {
                 useCase, Validation.buildDefaultValidatorFactory().getValidator());
         client = WebTestClient.bindToRouterFunction(new RouterRest().routerFunction(
                         handler, mock(CategoryHandler.class), mock(ProductHandler.class), mock(BrandHandler.class),
-                        new ErrorHandler()))
+                        mock(BranchHandler.class), new ErrorHandler()))
                 .build();
     }
 
