@@ -10,11 +10,13 @@ import pe.valentina.catalog.domain.model.brand.gateways.BrandRepository;
 import pe.valentina.catalog.domain.model.category.gateways.CategoryRepository;
 import pe.valentina.catalog.domain.model.product.gateways.ProductRepository;
 import pe.valentina.catalog.domain.model.unitofmeasure.gateways.UnitOfMeasureRepository;
+import pe.valentina.catalog.domain.model.warehouse.gateways.WarehouseRepository;
 import pe.valentina.catalog.domain.usecase.branch.BranchUseCase;
 import pe.valentina.catalog.domain.usecase.brand.BrandUseCase;
 import pe.valentina.catalog.domain.usecase.category.CategoryUseCase;
 import pe.valentina.catalog.domain.usecase.product.ProductUseCase;
 import pe.valentina.catalog.domain.usecase.unitofmeasure.UnitOfMeasureUseCase;
+import pe.valentina.catalog.domain.usecase.warehouse.WarehouseUseCase;
 
 @Configuration
 public class UseCaseConfig {
@@ -55,7 +57,14 @@ public class UseCaseConfig {
     }
 
     @Bean
-    public BranchUseCase branchUseCase(BranchRepository branchRepository, Clock clock) {
-        return new BranchUseCase(branchRepository, clock);
+    public BranchUseCase branchUseCase(BranchRepository branchRepository, WarehouseRepository warehouseRepository,
+                                       Clock clock) {
+        return new BranchUseCase(branchRepository, warehouseRepository, clock);
+    }
+
+    @Bean
+    public WarehouseUseCase warehouseUseCase(WarehouseRepository warehouseRepository,
+                                             BranchRepository branchRepository, Clock clock) {
+        return new WarehouseUseCase(warehouseRepository, branchRepository, clock);
     }
 }

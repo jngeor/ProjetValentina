@@ -1,0 +1,24 @@
+meta {
+  name: Error - cambiar codigo
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/api/v1/warehouses/{{warehouseId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "branchId": "{{branchId}}",
+    "code": "OTRO-{{suffix}}",
+    "name": "{{warehouseName}}"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}

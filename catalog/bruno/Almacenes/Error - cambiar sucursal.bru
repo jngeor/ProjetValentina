@@ -1,0 +1,24 @@
+meta {
+  name: Error - cambiar sucursal
+  type: http
+  seq: 10
+}
+
+put {
+  url: {{baseUrl}}/api/v1/warehouses/{{warehouseId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "branchId": "00000000-0000-4000-8000-000000000000",
+    "code": "{{warehouseCode}}",
+    "name": "{{warehouseName}}"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}

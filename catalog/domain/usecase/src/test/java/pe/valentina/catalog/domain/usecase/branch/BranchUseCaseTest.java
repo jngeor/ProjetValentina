@@ -18,8 +18,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pe.valentina.catalog.domain.model.branch.Branch;
 import pe.valentina.catalog.domain.model.branch.exceptions.BranchCodeChangeNotAllowedException;
+import pe.valentina.catalog.domain.model.branch.exceptions.BranchHasActiveWarehousesException;
 import pe.valentina.catalog.domain.model.branch.exceptions.BranchNotFoundException;
 import pe.valentina.catalog.domain.model.branch.gateways.BranchRepository;
+import pe.valentina.catalog.domain.model.warehouse.gateways.WarehouseRepository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -35,11 +37,14 @@ class BranchUseCaseTest {
     @Mock
     private BranchRepository repository;
 
+    @Mock
+    private WarehouseRepository warehouseRepository;
+
     private BranchUseCase useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new BranchUseCase(repository, Clock.fixed(NOW, ZoneOffset.UTC));
+        useCase = new BranchUseCase(repository, warehouseRepository, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -115,12 +120,25 @@ class BranchUseCaseTest {
     }
 
     @Test
-    void deleteDelegatesWithServerTime() {
+    void deleteDelegatesWhenBranchHasNoActiveWarehouses() {
+        when(warehouseRepository.existsByBranchId(LIMA.id())).thenReturn(Mono.just(false));
         when(repository.delete(LIMA.id(), NOW)).thenReturn(Mono.empty());
 
         StepVerifier.create(useCase.delete(LIMA.id()))
                 .verifyComplete();
 
         verify(repository).delete(LIMA.id(), NOW);
+    }
+
+    @Test
+    void deleteRejectsBranchWithActiveWarehouses() {
+        when(warehouseRepository.existsByBranchId(LIMA.id())).thenReturn(Mono.just(true));
+
+        StepVerifier.create(useCase.delete(LIMA.id()))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(BranchHasActiveWarehousesException.class)
+                        .hasMessage("Branch has active warehouses: " + LIMA.id()))
+                .verify();
+        verify(repository, never()).delete(any(), any());
     }
 }

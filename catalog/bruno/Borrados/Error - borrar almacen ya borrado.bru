@@ -1,0 +1,16 @@
+meta {
+  name: Error - borrar almacen ya borrado
+  type: http
+  seq: 15
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/warehouses/{{warehouseId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+  res.body.type: eq "NOT_FOUND"
+}

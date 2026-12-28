@@ -12,6 +12,7 @@ import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.category.Cate
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.product.ProductHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.response.ErrorHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.unitofmeasure.UnitOfMeasureHandler;
+import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.warehouse.WarehouseHandler;
 
 @Configuration
 public class RouterRest {
@@ -21,6 +22,7 @@ public class RouterRest {
     private static final String PRODUCTS = "/api/v1/products";
     private static final String BRANDS = "/api/v1/brands";
     private static final String BRANCHES = "/api/v1/branches";
+    private static final String WAREHOUSES = "/api/v1/warehouses";
 
     @Bean
     public RouterFunction<ServerResponse> routerFunction(UnitOfMeasureHandler unitOfMeasureHandler,
@@ -28,6 +30,7 @@ public class RouterRest {
                                                          ProductHandler productHandler,
                                                          BrandHandler brandHandler,
                                                          BranchHandler branchHandler,
+                                                         WarehouseHandler warehouseHandler,
                                                          ErrorHandler errorHandler) {
         return route()
                 .POST(UNITS_OF_MEASURE, unitOfMeasureHandler::create)
@@ -58,9 +61,16 @@ public class RouterRest {
                 .POST(BRANCHES, branchHandler::create)
                 .GET(BRANCHES, branchHandler::findAll)
                 .GET(BRANCHES + "/code/{code}", branchHandler::findByCode)
+                .GET(BRANCHES + "/{id}/warehouses", warehouseHandler::findByBranch)
                 .GET(BRANCHES + "/{id}", branchHandler::findById)
                 .PUT(BRANCHES + "/{id}", branchHandler::update)
                 .DELETE(BRANCHES + "/{id}", branchHandler::delete)
+                .POST(WAREHOUSES, warehouseHandler::create)
+                .GET(WAREHOUSES, warehouseHandler::findAll)
+                .GET(WAREHOUSES + "/code/{code}", warehouseHandler::findByCode)
+                .GET(WAREHOUSES + "/{id}", warehouseHandler::findById)
+                .PUT(WAREHOUSES + "/{id}", warehouseHandler::update)
+                .DELETE(WAREHOUSES + "/{id}", warehouseHandler::delete)
                 .onError(Throwable.class, errorHandler::handle)
                 .build();
     }

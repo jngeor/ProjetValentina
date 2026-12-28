@@ -1,0 +1,29 @@
+meta {
+  name: Actualizar almacen
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/api/v1/warehouses/{{warehouseId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "branchId": "{{branchId}}",
+    "code": "{{warehouseCode}}",
+    "name": "Almacen editado {{suffix}}",
+    "address": "Av. Colonial 500, Lima"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}
+
+script:post-response {
+  bru.setVar("warehouseName", res.body.data.name);
+}

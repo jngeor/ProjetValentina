@@ -1,0 +1,16 @@
+meta {
+  name: Error - borrar sucursal con almacenes
+  type: http
+  seq: 13
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/branches/{{branchId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}
