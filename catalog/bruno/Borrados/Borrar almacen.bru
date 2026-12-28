@@ -1,0 +1,16 @@
+meta {
+  name: Borrar almacen
+  type: http
+  seq: 14
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/warehouses/{{warehouseId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}

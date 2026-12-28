@@ -1,0 +1,16 @@
+meta {
+  name: Almacenes de la sucursal
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/branches/{{branchId}}/warehouses
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}

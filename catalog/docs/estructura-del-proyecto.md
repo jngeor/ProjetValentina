@@ -16,6 +16,7 @@ Todas las entidades llevan los campos de auditoría `createdAt` y `updatedAt`; c
 | `Product`       | Llaves foráneas a otras entidades, campos inmutables, enum y búsqueda sin mayúsculas | 0017 |
 | `Brand`         | Nombre único sin mayúsculas; referencia opcional desde `Product` y lectura con JOIN  | 0020 |
 | `Branch`        | Código inmutable y dos valores únicos (código y nombre) sin mayúsculas               | 0021 |
+| `Warehouse`     | Referencia obligatoria e inmutable a `Branch`; nombre único dentro de la sucursal    | 0022 |
 
 Las decisiones y sus motivos están en los ADRs de [`docs/adr/`](adr/).
 

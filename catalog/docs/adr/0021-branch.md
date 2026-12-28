@@ -48,7 +48,8 @@ public record Branch(UUID id, String code, String name, String address, Instant 
    es distinto, termina con `BranchCodeChangeNotAllowedException` (409). La comparación es exacta, igual que con el
    `sku` del producto (ADR 0017): `suc-001` no es igual a `SUC-001`.
 2. `PUT` reemplaza la sucursal completa: si no se envía `address`, queda sin dirección.
-3. El borrado no tiene restricciones por ahora.
+3. No se puede borrar una sucursal con almacenes activos: `BranchUseCase.delete` termina con
+   `BranchHasActiveWarehousesException` (409). Se agregó con los almacenes (ADR 0022).
 
 ### Gateway
 
@@ -79,7 +80,7 @@ public record Branch(UUID id, String code, String name, String address, Instant 
 
 ### Fuera de este ticket
 
-- **Almacenes.** Al agregarlos, una sucursal con almacenes activos no se podrá borrar.
+- **Almacenes.** Se agregan en el ADR 0022.
 - **Datos de la empresa** (RUC, razón social). Se decide dónde viven cuando algo los use.
 
 ## Consecuencias

@@ -1,0 +1,28 @@
+meta {
+  name: Error - nombre duplicado en la sucursal (mayusculas)
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/warehouses
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "branchId": "{{branchId}}",
+    "code": "OTRO-{{suffix}}",
+    "name": "{{warehouseNameUpper}}"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.type: eq "CONFLICT"
+}
+
+script:pre-request {
+  bru.setVar("warehouseNameUpper", bru.getVar("warehouseName").toUpperCase());
+}

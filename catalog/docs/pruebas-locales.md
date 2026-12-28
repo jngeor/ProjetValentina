@@ -63,7 +63,7 @@ Para comprobar que arrancó, `http://localhost:8080/actuator/health` debe respon
 1. *Open Collection* y elegir la carpeta `catalog/bruno/`.
 2. Elegir el entorno **local**.
 3. Correr la colección completa con el runner, o las carpetas en orden: `Unidades de medida`, `Categorias`,
-   `Marcas`, `Productos`, `Sucursales` y `Borrados`. Los ids se guardan solos para los requests siguientes.
+   `Marcas`, `Productos`, `Sucursales`, `Almacenes` y `Borrados`. Los ids se guardan solos para los requests siguientes.
 
 Cada request comprueba el `status` y el `type` de la respuesta. La colección se puede correr varias veces.
 
@@ -78,7 +78,7 @@ API. En esos casos, usar Postman o Bruno, o guardar el cuerpo en un archivo UTF-
 `--data-binary @archivo.json`.
 
 Los valores `{{unitOfMeasureId}}`, `{{rootCategoryId}}`, `{{childCategoryId}}`, `{{productId}}`,
-`{{brandId}}` y `{{branchId}}` son ids que devuelven los casos de creación. En Postman se crean como variables de un entorno con
+`{{brandId}}`, `{{branchId}}` y `{{warehouseId}}` son ids que devuelven los casos de creación. En Postman se crean como variables de un entorno con
 esos mismos nombres; en la terminal se reemplazan a mano.
 
 ## 7. Casos de prueba
@@ -768,6 +768,177 @@ Esperado: `400` `VALIDATION_ERROR`.
 curl -X GET 'http://localhost:8080/api/v1/branches/no-es-uuid'
 ```
 
+### Almacenes
+
+#### AL-01. Crear almacén
+
+Esperado: `201` `SUCCESS`. Guardar `data.id` como `warehouseId`.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/warehouses' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "branchId": "{{branchId}}",
+  "code": "ALM-001",
+  "name": "Principal",
+  "address": "Av. Argentina 300, Lima"
+}'
+```
+
+#### AL-02. Listar almacenes
+
+Esperado: `200` `SUCCESS`. `data` es una lista que incluye el almacén creado.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/warehouses'
+```
+
+#### AL-03. Buscar almacén por id
+
+Esperado: `200` `SUCCESS`.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/warehouses/{{warehouseId}}'
+```
+
+#### AL-04. Buscar almacén por código
+
+Esperado: `200` `SUCCESS`. Encuentra `ALM-001` sin distinguir mayúsculas.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/warehouses/code/alm-001'
+```
+
+#### AL-05. Almacenes de la sucursal
+
+Esperado: `200` `SUCCESS`. `data` es una lista que incluye el almacén creado.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/branches/{{branchId}}/warehouses'
+```
+
+#### AL-06. Actualizar almacén
+
+Esperado: `200` `SUCCESS`. `data.name` es `Central`. Si se omite `address`, el almacén queda sin dirección.
+
+```bash
+curl -X PUT 'http://localhost:8080/api/v1/warehouses/{{warehouseId}}' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "branchId": "{{branchId}}",
+  "code": "ALM-001",
+  "name": "Central",
+  "address": "Av. Colonial 500, Lima"
+}'
+```
+
+#### AL-07. Error: código duplicado (sin importar mayúsculas)
+
+Esperado: `409` `CONFLICT`. El código no se repite en toda la empresa, aunque sea otra sucursal.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/warehouses' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "branchId": "{{branchId}}",
+  "code": "alm-001",
+  "name": "Otro"
+}'
+```
+
+#### AL-08. Error: nombre duplicado en la sucursal (sin importar mayúsculas)
+
+Esperado: `409` `CONFLICT`. El mismo nombre en otra sucursal sí se acepta.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/warehouses' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "branchId": "{{branchId}}",
+  "code": "ALM-002",
+  "name": "CENTRAL"
+}'
+```
+
+#### AL-09. Error: cambiar el código
+
+Esperado: `409` `CONFLICT`.
+
+```bash
+curl -X PUT 'http://localhost:8080/api/v1/warehouses/{{warehouseId}}' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "branchId": "{{branchId}}",
+  "code": "ALM-002",
+  "name": "Central"
+}'
+```
+
+#### AL-10. Error: cambiar la sucursal
+
+Esperado: `409` `CONFLICT`. Un almacén no se puede pasar a otra sucursal.
+
+```bash
+curl -X PUT 'http://localhost:8080/api/v1/warehouses/{{warehouseId}}' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "branchId": "00000000-0000-4000-8000-000000000000",
+  "code": "ALM-001",
+  "name": "Central"
+}'
+```
+
+#### AL-11. Error: sucursal inexistente
+
+Esperado: `404` `NOT_FOUND`.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/warehouses' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "branchId": "00000000-0000-4000-8000-000000000000",
+  "code": "ALM-002",
+  "name": "Otro"
+}'
+```
+
+#### AL-12. Error: almacenes de sucursal inexistente
+
+Esperado: `404` `NOT_FOUND`.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/branches/00000000-0000-4000-8000-000000000000/warehouses'
+```
+
+#### AL-13. Error: cuerpo inválido
+
+Esperado: `400` `VALIDATION_ERROR`.
+
+```bash
+curl -X POST 'http://localhost:8080/api/v1/warehouses' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "code": "",
+  "name": ""
+}'
+```
+
+#### AL-14. Error: almacén inexistente
+
+Esperado: `404` `NOT_FOUND`.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/warehouses/00000000-0000-4000-8000-000000000000'
+```
+
+#### AL-15. Error: id inválido
+
+Esperado: `400` `VALIDATION_ERROR`.
+
+```bash
+curl -X GET 'http://localhost:8080/api/v1/warehouses/no-es-uuid'
+```
+
 ### Borrados
 
 #### BO-01. Error: borrar unidad con productos
@@ -866,7 +1037,31 @@ Esperado: `404` `NOT_FOUND`.
 curl -X DELETE 'http://localhost:8080/api/v1/brands/{{brandId}}'
 ```
 
-#### BO-13. Borrar sucursal
+#### BO-13. Error: borrar sucursal con almacenes
+
+Esperado: `409` `CONFLICT`.
+
+```bash
+curl -X DELETE 'http://localhost:8080/api/v1/branches/{{branchId}}'
+```
+
+#### BO-14. Borrar almacén
+
+Esperado: `200` `SUCCESS`.
+
+```bash
+curl -X DELETE 'http://localhost:8080/api/v1/warehouses/{{warehouseId}}'
+```
+
+#### BO-15. Error: borrar almacén ya borrado
+
+Esperado: `404` `NOT_FOUND`.
+
+```bash
+curl -X DELETE 'http://localhost:8080/api/v1/warehouses/{{warehouseId}}'
+```
+
+#### BO-16. Borrar sucursal
 
 Esperado: `200` `SUCCESS`.
 
@@ -874,7 +1069,7 @@ Esperado: `200` `SUCCESS`.
 curl -X DELETE 'http://localhost:8080/api/v1/branches/{{branchId}}'
 ```
 
-#### BO-14. Error: borrar sucursal ya borrada
+#### BO-17. Error: borrar sucursal ya borrada
 
 Esperado: `404` `NOT_FOUND`.
 

@@ -1,0 +1,20 @@
+meta {
+  name: Buscar almacen por codigo (minusculas)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/warehouses/code/{{warehouseCodeLower}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.type: eq "SUCCESS"
+}
+
+script:pre-request {
+  bru.setVar("warehouseCodeLower", bru.getVar("warehouseCode").toLowerCase());
+}
