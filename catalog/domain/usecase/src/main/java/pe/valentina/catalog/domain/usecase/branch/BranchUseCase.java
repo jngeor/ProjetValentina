@@ -7,19 +7,23 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import pe.valentina.catalog.domain.model.branch.Branch;
 import pe.valentina.catalog.domain.model.branch.exceptions.BranchCodeChangeNotAllowedException;
+import pe.valentina.catalog.domain.model.branch.exceptions.BranchHasActiveWarehousesException;
 import pe.valentina.catalog.domain.model.branch.exceptions.BranchNotFoundException;
 import pe.valentina.catalog.domain.model.branch.gateways.BranchRepository;
+import pe.valentina.catalog.domain.model.warehouse.gateways.WarehouseRepository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
- * Branch operations; the code cannot change after creation (ADR 0021).
+ * Branch operations; the code cannot change after creation (ADR 0021) and a branch with active warehouses
+ * cannot be deleted (ADR 0022).
  * The use case stamps createdAt/updatedAt with the server clock (ADR 0018).
  */
 @RequiredArgsConstructor
 public class BranchUseCase {
 
     private final BranchRepository repository;
+    private final WarehouseRepository warehouseRepository;
     private final Clock clock;
 
     public Mono<Branch> create(String code, String name, String address) {
@@ -48,6 +52,9 @@ public class BranchUseCase {
     }
 
     public Mono<Void> delete(UUID id) {
-        return repository.delete(id, clock.instant());
+        return warehouseRepository.existsByBranchId(id)
+                .flatMap(hasWarehouses -> hasWarehouses
+                        ? Mono.<Void>error(new BranchHasActiveWarehousesException(id))
+                        : repository.delete(id, clock.instant()));
     }
 }

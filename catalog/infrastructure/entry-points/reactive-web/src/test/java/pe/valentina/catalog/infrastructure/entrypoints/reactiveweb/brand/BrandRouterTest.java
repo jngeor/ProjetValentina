@@ -25,6 +25,7 @@ import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.category.Cate
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.product.ProductHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.response.ErrorHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.unitofmeasure.UnitOfMeasureHandler;
+import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.warehouse.WarehouseHandler;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -44,7 +45,8 @@ class BrandRouterTest {
         BrandHandler handler = new BrandHandler(useCase, Validation.buildDefaultValidatorFactory().getValidator());
         client = WebTestClient.bindToRouterFunction(new RouterRest().routerFunction(
                         mock(UnitOfMeasureHandler.class), mock(CategoryHandler.class), mock(ProductHandler.class),
-                        handler, mock(BranchHandler.class), new ErrorHandler()))
+                        handler, mock(BranchHandler.class),
+                        mock(WarehouseHandler.class), new ErrorHandler()))
                 .build();
     }
 

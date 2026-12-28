@@ -16,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import pe.valentina.catalog.domain.model.branch.Branch;
 import pe.valentina.catalog.domain.model.branch.exceptions.BranchCodeChangeNotAllowedException;
+import pe.valentina.catalog.domain.model.branch.exceptions.BranchHasActiveWarehousesException;
 import pe.valentina.catalog.domain.model.branch.exceptions.BranchNotFoundException;
 import pe.valentina.catalog.domain.model.branch.exceptions.DuplicateBranchCodeException;
 import pe.valentina.catalog.domain.usecase.branch.BranchUseCase;
@@ -25,6 +26,7 @@ import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.category.Cate
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.product.ProductHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.response.ErrorHandler;
 import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.unitofmeasure.UnitOfMeasureHandler;
+import pe.valentina.catalog.infrastructure.entrypoints.reactiveweb.warehouse.WarehouseHandler;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -45,7 +47,8 @@ class BranchRouterTest {
         BranchHandler handler = new BranchHandler(useCase, Validation.buildDefaultValidatorFactory().getValidator());
         client = WebTestClient.bindToRouterFunction(new RouterRest().routerFunction(
                         mock(UnitOfMeasureHandler.class), mock(CategoryHandler.class), mock(ProductHandler.class),
-                        mock(BrandHandler.class), handler, new ErrorHandler()))
+                        mock(BrandHandler.class), handler,
+                        mock(WarehouseHandler.class), new ErrorHandler()))
                 .build();
     }
 
@@ -253,5 +256,17 @@ class BranchRouterTest {
                 .expectBody()
                 .jsonPath("$.type").isEqualTo("NOT_FOUND")
                 .jsonPath("$.data").isEqualTo("Branch not found: " + LIMA.id());
+    }
+
+    @Test
+    void deleteReturnsConflictWhenBranchHasActiveWarehouses() {
+        when(useCase.delete(LIMA.id())).thenReturn(Mono.error(new BranchHasActiveWarehousesException(LIMA.id())));
+
+        client.delete().uri(BASE + "/{id}", LIMA.id())
+                .exchange()
+                .expectStatus().isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.type").isEqualTo("CONFLICT")
+                .jsonPath("$.data").isEqualTo("Branch has active warehouses: " + LIMA.id());
     }
 }
